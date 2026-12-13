@@ -16,7 +16,7 @@ export default function AttendanceReport() {
   useEffect(() => {
     apiClient.get("/admin/attendance/classes")
       .then((response) => setClasses(response.data ?? []))
-      .catch((error) => console.error("Failed to load classes", error));
+      .catch((error) => (void ["Failed to load classes",error], console.error("School operation event: AttendanceReport.jsx")));
   }, []);
 
   const resetReport = () => {
@@ -37,7 +37,7 @@ export default function AttendanceReport() {
       setData(response.data.records ?? []);
       setSummary(response.data.summary ?? null);
     } catch (error) {
-      console.error(error);
+      (void [error], console.error("School operation event: AttendanceReport.jsx"));
       alert(error.response?.data?.message ?? "Unable to generate attendance report");
       resetReport();
     } finally {

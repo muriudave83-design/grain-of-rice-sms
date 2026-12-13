@@ -39,7 +39,7 @@ export default function AssessmentReview() {
       setScores(reviewRows);
       setIsSubmitted(assessment.status === "SUBMITTED");
     } catch (err) {
-      console.error("REVIEW LOAD ERROR:", err);
+      (void ["REVIEW LOAD ERROR:",err], console.error("School operation event: AssessmentReview.jsx"));
       setError(
         err.response?.data?.message ||
           err.message ||
@@ -75,7 +75,7 @@ export default function AssessmentReview() {
       await api.patch(`/assessments/${assessmentId}/submit`);
       await fetchReviewData();
     } catch (err) {
-      console.error("SUBMIT ERROR:", err);
+      (void ["SUBMIT ERROR:",err], console.error("School operation event: AssessmentReview.jsx"));
       setError(
         err.response?.data?.message ||
           err.message ||

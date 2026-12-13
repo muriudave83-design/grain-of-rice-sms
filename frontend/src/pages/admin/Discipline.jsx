@@ -30,7 +30,7 @@ export default function Discipline() {
       const locked = res.data.some((t) => t.isLocked);
       setIsLocked(locked);
     } catch (err) {
-      console.error("Failed to fetch lock:", err);
+      (void ["Failed to fetch lock:",err], console.error("School operation event: Discipline.jsx"));
     }
   };
 
@@ -44,7 +44,7 @@ export default function Discipline() {
       setStudents(studentsRes.data);
       setTerms(termsRes.data);
     } catch (err) {
-      console.error("Failed to fetch discipline data:", err);
+      (void ["Failed to fetch discipline data:",err], console.error("School operation event: Discipline.jsx"));
     }
   };
 
@@ -79,7 +79,7 @@ export default function Discipline() {
       alert("Record added");
       fetchData();
     } catch (err) {
-      console.error("Failed to add record:", err);
+      (void ["Failed to add record:",err], console.error("School operation event: Discipline.jsx"));
       alert("Error adding record");
     }
   };
@@ -274,7 +274,7 @@ export default function Discipline() {
                             fetchData();
                             alert("Updated");
                           } catch (err) {
-                            console.error("Update failed:", err);
+                            (void ["Update failed:",err], console.error("School operation event: Discipline.jsx"));
                             alert("Update failed");
                           }
                         }}
@@ -297,7 +297,7 @@ export default function Discipline() {
                             fetchData();
                             alert("Deleted");
                           } catch (err) {
-                            console.error("Delete failed:", err);
+                            (void ["Delete failed:",err], console.error("School operation event: Discipline.jsx"));
                             alert("Delete failed");
                           }
                         }}

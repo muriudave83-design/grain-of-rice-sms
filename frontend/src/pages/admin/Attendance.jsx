@@ -33,11 +33,11 @@ export default function Attendance() {
     })
       .then((res) => res.json())
       .then((data) => {
-        console.log("📚 CLASSES:", data);
+        (void ["📚 CLASSES:",data], console.info("School operation event: Attendance.jsx"));
         setClasses(data);
       })
       .catch((err) => {
-        console.error("❌ Failed to load classes:", err);
+        (void ["❌ Failed to load classes:",err], console.error("School operation event: Attendance.jsx"));
       });
   }, [token]);
 
@@ -52,7 +52,7 @@ export default function Attendance() {
     })
       .then((res) => res.json())
       .then((data) => {
-        console.log("👨‍🎓 STUDENTS:", data);
+        (void ["👨‍🎓 STUDENTS:",data], console.info("School operation event: Attendance.jsx"));
 
         setStudents(data);
 
@@ -65,7 +65,7 @@ export default function Attendance() {
         setRecords(initial);
       })
       .catch((err) => {
-        console.error("❌ Failed to load students:", err);
+        (void ["❌ Failed to load students:",err], console.error("School operation event: Attendance.jsx"));
       });
   }, [selectedClass, token]);
 
@@ -86,13 +86,13 @@ export default function Attendance() {
 
       const data = await res.json();
 
-      console.log("✅ SESSION:", data);
+      (void ["✅ SESSION:",data], console.info("School operation event: Attendance.jsx"));
 
       setSessionId(data.id);
 
       alert("Attendance session created");
     } catch (err) {
-      console.error("❌ Session creation failed:", err);
+      (void ["❌ Session creation failed:",err], console.error("School operation event: Attendance.jsx"));
     }
   };
 
@@ -122,11 +122,11 @@ export default function Attendance() {
 
       const data = await res.json();
 
-      console.log("✅ SAVE RESPONSE:", data);
+      (void ["✅ SAVE RESPONSE:",data], console.info("School operation event: Attendance.jsx"));
 
       alert("Attendance saved");
     } catch (err) {
-      console.error("❌ Save failed:", err);
+      (void ["❌ Save failed:",err], console.error("School operation event: Attendance.jsx"));
     }
   };
 
@@ -145,11 +145,11 @@ export default function Attendance() {
 
       const data = await res.json();
 
-      console.log("✅ SUBMIT RESPONSE:", data);
+      (void ["✅ SUBMIT RESPONSE:",data], console.info("School operation event: Attendance.jsx"));
 
       alert("Attendance submitted");
     } catch (err) {
-      console.error("❌ Submit failed:", err);
+      (void ["❌ Submit failed:",err], console.error("School operation event: Attendance.jsx"));
     }
   };
 

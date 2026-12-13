@@ -22,7 +22,7 @@ export default function AdminAttendanceOverview() {
 
     } catch (err) {
 
-      console.error("Failed to load attendance", err);
+      (void ["Failed to load attendance",err], console.error("School operation event: AdminAttendanceOverview.jsx"));
 
     }
 
@@ -38,7 +38,7 @@ export default function AdminAttendanceOverview() {
 
     } catch (err) {
 
-      console.error("Failed to load attendance history", err);
+      (void ["Failed to load attendance history",err], console.error("School operation event: AdminAttendanceOverview.jsx"));
 
     }
 

@@ -60,12 +60,12 @@ test("a concurrent review loses the compare-and-set and returns 409", async () =
   );
 });
 
-test("exact TeacherSubject and Assignment IDs are used while archived students are excluded", async () => {
+test("exact IDs and evidenced historical membership are retained independently of current placement", async () => {
   const calls: any = {};
   const teacherSubject = { id: 91, teacherId: 7, subjectId: 5, classId: 3, isActive: false, teacher: { id: 7, name: "Former Teacher" }, subject: { id: 5, name: "Math" }, class: { id: 3, name: "Grade 3" } };
   const client = {
     teacherSubject: { findFirst: async (args: any) => { calls.teacherSubject = args; return teacherSubject; } },
-    term: { findFirst: async (args: any) => { calls.term = args; return { id: 12, name: "Term 1" }; } },
+    term: { findFirst: async (args: any) => { calls.term = args; return { id: 12, name: "Term 1",academicYear:"2026",isActive:false,isLocked:true,startDate:new Date("2026-01-01"),endDate:new Date("2026-04-01") }; } },
     student: { findMany: async (args: any) => { calls.students = args; return [{ id: 20, firstName: "Active", lastName: "Student" }]; } },
     assignment: { findMany: async (args: any) => { calls.assignments = args; return [{ id: 44, teacherSubjectId: 91, title: "Quiz", maxPoints: 20, scores: [] }]; } },
   };
@@ -76,9 +76,10 @@ test("exact TeacherSubject and Assignment IDs are used while archived students a
   assert.equal(calls.teacherSubject.where.id, 91);
   assert.deepEqual(calls.term.where, { id: 12, classId: 3 });
   assert.deepEqual(calls.assignments.where, { teacherSubjectId: 91, termId: 12 });
-  assert.deepEqual(calls.students.where, { classId: 3, isArchived: false });
-  assert.equal(calls.assignments.select.scores.where.student.isArchived, false);
-  assert.equal(calls.assignments.select.scores.where.student.classId, 3);
+  assert.deepEqual(calls.students.where.OR[0],{classEnrollments:{some:{classId:3,academicYear:"2026",startedAt:{lte:new Date("2026-04-01")},OR:[{endedAt:null},{endedAt:{gte:new Date("2026-01-01")}}]}}});
+  assert.ok(calls.students.where.OR.some((x:any)=>x.reportCards?.some?.termId===12));
+  assert.equal(calls.students.where.classId,undefined);
+  assert.deepEqual(calls.assignments.select.scores.where.student,calls.students.where);
 });
 
 test("subject-wide review exposes assignments from every teacher owner", async () => {
@@ -119,6 +120,7 @@ test("activation is blocked before review and succeeds after every assignment is
 test("school-wide overview retrieves pending assignments and uses report completeness for readiness", async () => {
   const assignment = { id: 44, title: "Exam", maxPoints: 100, weight: 1, termId: 12, gradeContributionStatus: "UNREVIEWED", gradeContributionNote: null, gradeContributionReviewedAt: null, teacherSubject: { classId: 3, subjectId: 5, class: { id: 3, name: "Grade 3" }, subject: { id: 5, name: "Math" }, teacher: { id: 7, name: "Teacher" } }, term: { id: 12, name: "Term 3", academicYear: "2026" }, _count: { scores: 1 } };
   const client: any = {
+    term:{findFirst:async()=>({id:12,classId:3,academicYear:"2026",isActive:false,isLocked:true,startDate:new Date("2026-01-01"),endDate:new Date("2026-04-01")})},
     assignment: { findMany: async (args: any) => args.select?._count ? [assignment] : [{ teacherSubject: { subjectId: 5 } }] },
     gradeContributionScope: { findMany: async (args: any) => args.select?.mode && !args.where ? [{ classId: 3, subjectId: 5, termId: 12, mode: "REVIEWING" }] : [{ subjectId: 5, mode: "REVIEWING", revision: 1 }] },
     student: { findMany: async () => [{ id: 20, classId: 3 }] },

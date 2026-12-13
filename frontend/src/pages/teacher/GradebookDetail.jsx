@@ -130,11 +130,11 @@ export default function GradebookDetail() {
           map[key] += 1;
         });
 
-        console.log("📊 Attendance Map:", map);
+        (void ["📊 Attendance Map:",map], console.info("School operation event: GradebookDetail.jsx"));
 
         setAttendanceMap(map);
       } catch (err) {
-        console.error("❌ Failed to fetch attendance", err);
+        (void ["❌ Failed to fetch attendance",err], console.error("School operation event: GradebookDetail.jsx"));
       }
   };
   // 🧱 FETCH GRADEBOOK (DETERMINISTIC — NO RACE CONDITIONS)
@@ -162,7 +162,7 @@ export default function GradebookDetail() {
 
         setClassId(classId);
 
-        console.log("✅ classId:", classId);
+        (void ["✅ classId:",classId], console.info("School operation event: GradebookDetail.jsx"));
 
         // ✅ STEP 2: get terms
         const termRes = await apiClient.get(
@@ -188,7 +188,7 @@ export default function GradebookDetail() {
         );
 
       } catch (err) {
-        console.error("💥 INIT FAILED", err);
+        (void ["💥 INIT FAILED",err], console.error("School operation event: GradebookDetail.jsx"));
         setError(
           err?.response?.data?.error ||
             err?.response?.data?.message ||
@@ -241,7 +241,7 @@ useEffect(() => {
       await fetchAttendance(classId, selected);
 
     } catch (err) {
-      console.error("❌ Term switch failed", err);
+      (void ["❌ Term switch failed",err], console.error("School operation event: GradebookDetail.jsx"));
 
       alert(
         "No active records found for this term."
@@ -252,7 +252,7 @@ useEffect(() => {
   };
 
   reloadTermData();
-}, [selectedTerm, id, classId, terms]);  
+}, [selectedTerm, id, classId, terms]);
 
   useEffect(() => {
     if (!contextMenu) return undefined;
@@ -321,7 +321,7 @@ useEffect(() => {
             };
           });
         } catch (err) {
-          console.error("Reorder failed", err);
+          (void ["Reorder failed",err], console.error("School operation event: GradebookDetail.jsx"));
           alert(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to reorder assignments");
         }
       };
@@ -366,7 +366,7 @@ useEffect(() => {
           dueDate: "",
         });
       } catch (err) {
-        console.error("Failed to create assignment", err);
+        (void ["Failed to create assignment",err], console.error("School operation event: GradebookDetail.jsx"));
         alert(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to create assignment");
       }
     };
@@ -416,7 +416,7 @@ useEffect(() => {
 
         setContextMenu(null);
       } catch (err) {
-        console.error("Lock toggle failed", err);
+        (void ["Lock toggle failed",err], console.error("School operation event: GradebookDetail.jsx"));
         alert(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to update assignment lock");
       }
     };
@@ -440,7 +440,7 @@ useEffect(() => {
       });
       removeDeletedAssignment(assignment.id);
     } catch (err) {
-      console.error("Delete failed", err);
+      (void ["Delete failed",err], console.error("School operation event: GradebookDetail.jsx"));
       const message = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to delete assignment";
       if (deleteDialog) setDeleteDialog((prev) => ({ ...prev, deleting: false, error: message }));
       else alert(message);
@@ -503,7 +503,7 @@ useEffect(() => {
           return updated;
         });
       } catch (err) {
-        console.error("Rename failed", err);
+        (void ["Rename failed",err], console.error("School operation event: GradebookDetail.jsx"));
         alert(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to rename assignment");
       }
     };
@@ -558,7 +558,7 @@ useEffect(() => {
         };
       });
     } catch (err) {
-      console.error("Weight update failed", err);
+      (void ["Weight update failed",err], console.error("School operation event: GradebookDetail.jsx"));
       alert(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to update assignment weight");
     }
   };
@@ -671,7 +671,7 @@ useEffect(() => {
           // re-run init logic safely
           navigate(0);
         } catch (err) {
-          console.error("Import failed", err);
+          (void ["Import failed",err], console.error("School operation event: GradebookDetail.jsx"));
           alert(err?.response?.data?.message || err?.response?.data?.error || err?.message || "Import failed");
         }
       },
@@ -765,7 +765,7 @@ useEffect(() => {
         [key]: finishSave(previous[key], sequence, response.data.score),
       }));
     } catch (err) {
-      console.error("Failed to save score", err);
+      (void ["Failed to save score",err], console.error("School operation event: GradebookDetail.jsx"));
       if (!err?.response) {
         try {
           const refreshed = await apiClient.get(`/teacher/gradebook/${id}`, { params: { termId: selectedTerm } });
@@ -776,7 +776,7 @@ useEffect(() => {
             return;
           }
         } catch (reconcileError) {
-          console.error("Score reconciliation failed", reconcileError);
+          (void ["Score reconciliation failed",reconcileError], console.error("School operation event: GradebookDetail.jsx"));
         }
       }
       const message = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to save score";
@@ -810,7 +810,7 @@ useEffect(() => {
     scoreSaveStatesRef.current = { ...scoreSaveStatesRef.current, [key]: edited };
     setScoreSaveStates(scoreSaveStatesRef.current);
   };
-    console.log("RENDER STATE:", { loading, error, data });
+    (void ["RENDER STATE:",{ loading, error, data }], console.info("School operation event: GradebookDetail.jsx"));
 
   if (loading)
     return <div className="p-6">Loading gradebook...</div>;

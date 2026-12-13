@@ -48,7 +48,7 @@ router.get(
 
       res.json(subjects);
     } catch (error) {
-      console.error("FETCH SUBJECTS ERROR:", error);
+      (void ["FETCH SUBJECTS ERROR:",error], console.error("School operation event: admin.subjects.routes.ts"));
       res.status(500).json({ error: "Failed to fetch subjects" });
     }
   }
@@ -93,7 +93,7 @@ router.post(
 
       res.status(201).json(subject);
     } catch (error: any) {
-      console.error("CREATE SUBJECT ERROR:", error);
+      (void ["CREATE SUBJECT ERROR:",error], console.error("School operation event: admin.subjects.routes.ts"));
 
       if (
         error instanceof Prisma.PrismaClientKnownRequestError &&
@@ -133,7 +133,7 @@ router.patch(
 
       res.json(updated);
     } catch (error) {
-      console.error("UPDATE SUBJECT ERROR:", error);
+      (void ["UPDATE SUBJECT ERROR:",error], console.error("School operation event: admin.subjects.routes.ts"));
       res.status(500).json({ error: "Failed to update subject" });
     }
   }
@@ -160,7 +160,7 @@ router.patch(
 
       res.json({ message: "Subject archived", archived });
     } catch (error) {
-      console.error("ARCHIVE SUBJECT ERROR:", error);
+      (void ["ARCHIVE SUBJECT ERROR:",error], console.error("School operation event: admin.subjects.routes.ts"));
       res.status(500).json({ error: "Failed to archive subject" });
     }
   }

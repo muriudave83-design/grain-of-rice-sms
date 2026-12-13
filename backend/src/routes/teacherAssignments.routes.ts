@@ -31,7 +31,7 @@ router.get(
 
       return res.status(200).json(assignments);
     } catch (error) {
-      console.error("Error fetching teacher assignments:", error);
+      (void ["Error fetching teacher assignments:",error], console.error("School operation event: teacherAssignments.routes.ts"));
 
       return res.status(500).json({
         error: "Failed to fetch teacher assignments",
@@ -74,7 +74,7 @@ router.get(
 
       return res.status(200).json(classes);
     } catch (error) {
-      console.error("Error fetching teacher classes:", error);
+      (void ["Error fetching teacher classes:",error], console.error("School operation event: teacherAssignments.routes.ts"));
 
       return res.status(500).json({
         error: "Failed to fetch teacher classes",
@@ -109,7 +109,7 @@ router.get(
 
       return res.status(200).json(students);
     } catch (error) {
-      console.error("Error fetching class students:", error);
+      (void ["Error fetching class students:",error], console.error("School operation event: teacherAssignments.routes.ts"));
 
       return res.status(200).json([]);
     }
@@ -154,7 +154,7 @@ router.get(
 
       return res.status(200).json(result);
     } catch (error) {
-      console.error("Error fetching gradebook:", error);
+      (void ["Error fetching gradebook:",error], console.error("School operation event: teacherAssignments.routes.ts"));
 
       return res.status(200).json([]);
     }
@@ -238,7 +238,7 @@ router.post(
         message: "Assignment created for class",
       });
     } catch (err) {
-      console.error("Error creating class assignment:", err);
+      (void ["Error creating class assignment:",err], console.error("School operation event: teacherAssignments.routes.ts"));
 
       return res.status(500).json({
         message: "Failed to create assignment",
@@ -314,7 +314,7 @@ router.post(
 
       return res.status(200).json({ message: "Created" });
     } catch (err) {
-      console.error("Error creating assignment:", err);
+      (void ["Error creating assignment:",err], console.error("School operation event: teacherAssignments.routes.ts"));
       return res.status(200).json({});
     }
   }
@@ -358,7 +358,7 @@ router.put(
 
       return res.status(200).json({ message: "Updated" });
     } catch (err) {
-      console.error("Error updating score:", err);
+      (void ["Error updating score:",err], console.error("School operation event: teacherAssignments.routes.ts"));
       return res.status(500).json({});
     }
   }

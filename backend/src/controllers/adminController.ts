@@ -37,7 +37,7 @@ export const exportStudentsCSV = async (req: Request, res: Response) => {
     res.setHeader("Content-Disposition", 'attachment; filename="students.csv"');
     res.send(csv);
   } catch (err) {
-    console.error("exportStudentsCSV error:", err);
+    (void ["exportStudentsCSV error:",err], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -46,7 +46,7 @@ export const exportStudentsCSV = async (req: Request, res: Response) => {
  * ✅ Create Parent (NOW USES Parent TABLE)
  */
 export const createParent = async (req: Request, res: Response) => {
-  console.log("🔥 CREATE PARENT BODY:", req.body);
+  (void ["🔥 CREATE PARENT BODY:",req.body], console.info("School operation event: adminController.ts"));
 
   try {
     const { name, email, phone, address, city, relationship, notes } = req.body;
@@ -69,7 +69,7 @@ export const createParent = async (req: Request, res: Response) => {
 
     return res.status(201).json(newParent);
   } catch (error: any) {
-    console.error("💥 CREATE PARENT ERROR:", error);
+    (void ["💥 CREATE PARENT ERROR:",error], console.error("School operation event: adminController.ts"));
 
     return res.status(500).json({
       message: "Failed to create parent",
@@ -115,7 +115,7 @@ export const getParents = async (req: Request, res: Response) => {
 
     res.json(formatted);
   } catch (error) {
-    console.error("GET PARENTS ERROR:", error);
+    (void ["GET PARENTS ERROR:",error], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -144,7 +144,7 @@ export const getParentById = async (req: Request, res: Response) => {
 
     res.json(parent);
   } catch (error) {
-    console.error("GET PARENT ERROR:", error);
+    (void ["GET PARENT ERROR:",error], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -173,7 +173,7 @@ export const updateParent = async (req: Request, res: Response) => {
 
     res.json(updated);
   } catch (error) {
-    console.error("UPDATE PARENT ERROR:", error);
+    (void ["UPDATE PARENT ERROR:",error], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -191,7 +191,7 @@ export const archiveParent = async (req: Request, res: Response) => {
 
     res.json({ message: "Parent deleted" });
   } catch (error) {
-    console.error("ARCHIVE ERROR:", error);
+    (void ["ARCHIVE ERROR:",error], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -229,7 +229,7 @@ export const linkStudentToParent = async (req: Request, res: Response) => {
 
     res.status(201).json(link);
   } catch (error) {
-    console.error("LINK ERROR:", error);
+    (void ["LINK ERROR:",error], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };
@@ -254,7 +254,7 @@ export const unlinkStudentFromParent = async (req: Request, res: Response) => {
 
     return res.json({ message: "Student unlinked successfully" });
   } catch (error) {
-    console.error("UNLINK ERROR:", error);
+    (void ["UNLINK ERROR:",error], console.error("School operation event: adminController.ts"));
     return res.status(500).json({ message: "Failed to unlink student" });
   }
 };
@@ -276,7 +276,7 @@ export const resetUserPassword = async (req: Request, res: Response) => {
 
     return res.json({ message: "Password reset" });
   } catch (err) {
-    console.error("RESET PASSWORD ERROR:", err);
+    (void ["RESET PASSWORD ERROR:",err], console.error("School operation event: adminController.ts"));
     return res.status(500).json({
       message: "Failed to reset password",
     });

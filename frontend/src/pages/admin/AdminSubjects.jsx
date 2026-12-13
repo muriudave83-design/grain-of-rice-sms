@@ -32,7 +32,7 @@ export default function AdminSubjects() {
 
       setSubjects(res.data || []);
     } catch (err) {
-      console.error("Failed to fetch subjects", err);
+      (void ["Failed to fetch subjects",err], console.error("School operation event: AdminSubjects.jsx"));
     }
   }, [search]);
 
@@ -53,7 +53,7 @@ export default function AdminSubjects() {
 
       alert("Subject created successfully");
     } catch (err) {
-      console.error("Failed to create subject", err);
+      (void ["Failed to create subject",err], console.error("School operation event: AdminSubjects.jsx"));
       alert("Failed to create subject");
     }
   };
@@ -74,7 +74,7 @@ export default function AdminSubjects() {
 
       fetchSubjects();
     } catch (err) {
-      console.error("Failed to update subject", err);
+      (void ["Failed to update subject",err], console.error("School operation event: AdminSubjects.jsx"));
       alert("Failed to update subject");
     }
   };
@@ -94,7 +94,7 @@ export default function AdminSubjects() {
 
       fetchSubjects();
     } catch (err) {
-      console.error("Failed to archive subject", err);
+      (void ["Failed to archive subject",err], console.error("School operation event: AdminSubjects.jsx"));
       alert("Failed to archive subject");
     }
   };
@@ -117,7 +117,7 @@ export default function AdminSubjects() {
       setAssignmentClasses(classesResponse.data.filter((entry) => entry?.class));
       setTeachers(getSearchableActiveTeachers(teachersResponse.data));
     } catch (err) {
-      console.error("Failed to prepare teacher assignment", err);
+      (void ["Failed to prepare teacher assignment",err], console.error("School operation event: AdminSubjects.jsx"));
       setAssignmentError(err?.message || "Failed to load assignment options");
     } finally {
       setAssignmentLoading(false);
@@ -154,7 +154,7 @@ export default function AdminSubjects() {
       setAssigningSubject(null);
       await fetchSubjects();
     } catch (err) {
-      console.error("Failed to assign teacher", err);
+      (void ["Failed to assign teacher",err], console.error("School operation event: AdminSubjects.jsx"));
       setAssignmentError(err?.message || "Failed to assign teacher");
     } finally {
       setAssignmentSubmitting(false);
@@ -252,7 +252,7 @@ export default function AdminSubjects() {
                         { weight: Number(s.weight) }
                       );
                     } catch (err) {
-                      console.error("Failed to update weight", err);
+                      (void ["Failed to update weight",err], console.error("School operation event: AdminSubjects.jsx"));
                     }
                   }}
                 />

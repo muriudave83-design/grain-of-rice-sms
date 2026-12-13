@@ -1,3 +1,4 @@
+import {historicalTeacherAllowed} from "../services/historicalEnrollment.service";
 import { Router } from "express";
 import { authenticate } from "../middlewares/authMiddleware";
 import { requireRole } from "../middlewares/rolesMiddleware";
@@ -151,7 +152,7 @@ router.get("/final-grades/:classId", async (req, res) => {
     res.json(results);
 
   } catch (err) {
-    console.error("FINAL GRADES ERROR:", err);
+    (void ["FINAL GRADES ERROR:",err], console.error("School operation event: teacher.routes.ts"));
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -212,7 +213,7 @@ router.put("/assignment/:id/lock", async (req, res) => {
         where: {
           subjectId: owned.teacherSubject.subjectId,
           termId: owned.termId,
-          student: { classId: owned.teacherSubject.classId },
+          student: { grades:{some:{termId:owned.termId,term:{classId:owned.teacherSubject.classId}}} },
         },
         select: { id: true },
       });
@@ -232,7 +233,7 @@ router.put("/assignment/:id/lock", async (req, res) => {
   } catch (err) {
     if (err instanceof TeacherSubjectHandoverError) return res.status(err.status).json({ message: err.message });
     if (err instanceof CombinedTeachingGroupError) return res.status(err.status).json({ message: err.message });
-    console.error("Lock toggle error:", err);
+    (void ["Lock toggle error:",err], console.error("School operation event: teacher.routes.ts"));
     res.status(500).json({ message: "Failed to toggle lock" });
   }
 });
@@ -275,7 +276,7 @@ router.get("/terms/:classId", async (req, res) => {
 
     res.json(terms);
   } catch (err) {
-    console.error("Fetch terms error:", err);
+    (void ["Fetch terms error:",err], console.error("School operation event: teacher.routes.ts"));
     res.status(500).json({ error: "Failed to fetch terms" });
   }
 });

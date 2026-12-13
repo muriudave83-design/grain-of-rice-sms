@@ -129,7 +129,7 @@ export const teacherDashboard = async (req: Request, res: Response) => {
       avgClassScore: avg._avg?.average ?? 0,
     });
   } catch (err) {
-    console.error("teacherDashboard error:", err);
+    (void ["teacherDashboard error:",err], console.error("School operation event: dashboardController.ts"));
 
     res.status(500).json({
       message: "Server error",
@@ -166,7 +166,7 @@ export const adminDashboard = async (req: Request, res: Response) => {
       subjects,
     });
   } catch (err) {
-    console.error("adminDashboard error:", err);
+    (void ["adminDashboard error:",err], console.error("School operation event: dashboardController.ts"));
 
     res.status(500).json({
       message: "Server error",
@@ -198,7 +198,7 @@ export const listAllStudents = async (_req: Request, res: Response) => {
 
     res.json(students);
   } catch (err) {
-    console.error("listAllStudents error:", err);
+    (void ["listAllStudents error:",err], console.error("School operation event: dashboardController.ts"));
 
     res.status(500).json({
       message: "Server error",
@@ -225,7 +225,7 @@ export const listAllSubjects = async (_req: Request, res: Response) => {
 
     res.json(subjects);
   } catch (err) {
-    console.error("listAllSubjects error:", err);
+    (void ["listAllSubjects error:",err], console.error("School operation event: dashboardController.ts"));
 
     res.status(500).json({
       message: "Server error",

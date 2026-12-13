@@ -20,7 +20,7 @@ export const getTeacherAssignments = async (req: Request, res: Response) => {
     res.json(assignments);
 
   } catch (error) {
-    console.error(error);
+    (void [error], console.error("School operation event: teacherAssignmentController.ts"));
     res.status(500).json({
       error: "Failed to fetch teacher assignments"
     });

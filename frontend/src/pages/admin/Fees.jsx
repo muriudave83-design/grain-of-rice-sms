@@ -23,7 +23,7 @@ export default function Fees() {
       const locked = res.data.some((t) => t.isLocked);
       setIsLocked(locked);
     } catch (err) {
-      console.error("Failed to fetch lock:", err);
+      (void ["Failed to fetch lock:",err], console.error("School operation event: Fees.jsx"));
     }
   };
 
@@ -35,7 +35,7 @@ export default function Fees() {
       setFees(feesRes.data);
       setStudents(studentsRes.data);
     } catch (err) {
-      console.error("Failed to fetch fees data:", err);
+      (void ["Failed to fetch fees data:",err], console.error("School operation event: Fees.jsx"));
     }
   };
 
@@ -69,7 +69,7 @@ export default function Fees() {
 
       fetchData();
     } catch (err) {
-      console.error("Failed to create fee:", err);
+      (void ["Failed to create fee:",err], console.error("School operation event: Fees.jsx"));
       alert("Error creating fee");
     }
   };
@@ -188,7 +188,7 @@ export default function Fees() {
                             fetchData();
                             alert("Updated");
                           } catch (err) {
-                            console.error("Update failed:", err);
+                            (void ["Update failed:",err], console.error("School operation event: Fees.jsx"));
                             alert("Update failed");
                           }
                         }}
@@ -222,7 +222,7 @@ export default function Fees() {
                               fetchData();
                               alert("Payment added");
                             } catch (err) {
-                              console.error("Payment failed:", err);
+                              (void ["Payment failed:",err], console.error("School operation event: Fees.jsx"));
                               alert("Payment failed");
                             }
                           }}
@@ -253,7 +253,7 @@ export default function Fees() {
                             fetchData();
                             alert("Deleted");
                           } catch (err) {
-                            console.error("Delete failed:", err);
+                            (void ["Delete failed:",err], console.error("School operation event: Fees.jsx"));
                             alert("Delete failed");
                           }
                         }}

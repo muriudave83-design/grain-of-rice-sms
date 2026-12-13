@@ -35,9 +35,10 @@ export default function TeacherNavbar() {
 
   return (
     <div className="bg-gray-900 p-3 border-b border-gray-700 flex items-center justify-between">
-      
+
       {/* LEFT: NAV LINKS */}
       <div className="flex gap-3">
+<Link to="/release-results" className={linkClass("/release-results")}>Release student results</Link>
         <Link
           to="/teacher/classes"
           className={linkClass("/teacher/classes")}
@@ -78,7 +79,7 @@ export default function TeacherNavbar() {
 
       {/* RIGHT: USER + LOGOUT */}
       <div className="flex items-center gap-3">
-        
+
         {/* Avatar */}
         <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-semibold">
           {userInitial}

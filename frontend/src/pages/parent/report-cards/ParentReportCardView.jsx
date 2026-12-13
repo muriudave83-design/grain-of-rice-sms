@@ -56,7 +56,7 @@ export default function ParentReportCardView() {
       link.click();
       link.remove();
     } catch (err) {
-      console.error("PDF download failed:", err);
+      (void ["PDF download failed:",err], console.error("School operation event: ParentReportCardView.jsx"));
       alert("Failed to download PDF");
     }
   };

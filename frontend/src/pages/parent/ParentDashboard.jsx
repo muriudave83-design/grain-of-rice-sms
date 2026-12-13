@@ -15,11 +15,11 @@ const ParentDashboard = () => {
       try {
         const res = await api.get("/report-cards/me");
 
-        console.log("👨‍👩‍👧 CHILDREN DATA:", res.data);
+        (void ["👨‍👩‍👧 CHILDREN DATA:",res.data], console.info("School operation event: ParentDashboard.jsx"));
 
         setChildren(res.data);
       } catch (err) {
-        console.error(err);
+        (void [err], console.error("School operation event: ParentDashboard.jsx"));
         setError("Failed to load children");
       } finally {
         setLoading(false);

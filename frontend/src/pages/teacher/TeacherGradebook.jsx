@@ -162,7 +162,7 @@ export default function TeacherGradebook() {
       setContextMenu(null);
       fetchGradebook();
     } catch (err) {
-      console.error("Failed to delete assignment", err);
+      (void ["Failed to delete assignment",err], console.error("School operation event: TeacherGradebook.jsx"));
     }
   };
 
@@ -174,7 +174,7 @@ export default function TeacherGradebook() {
       const res = await apiClient.get("/classes/mine");
       setClasses(res.data);
     } catch (err) {
-      console.error("Failed to load classes", err);
+      (void ["Failed to load classes",err], console.error("School operation event: TeacherGradebook.jsx"));
     }
   };
 
@@ -185,7 +185,7 @@ export default function TeacherGradebook() {
       const res = await apiClient.get(`/classes/${cid}/subjects`);
       setSubjects(res.data || []);
     } catch (err) {
-      console.error("Failed to load subjects", err);
+      (void ["Failed to load subjects",err], console.error("School operation event: TeacherGradebook.jsx"));
       setSubjects([]);
     }
   };
@@ -198,7 +198,7 @@ export default function TeacherGradebook() {
       const res = await apiClient.get(url);
       setGradebook(res.data);
     } catch (err) {
-      console.error("Failed to load gradebook", err);
+      (void ["Failed to load gradebook",err], console.error("School operation event: TeacherGradebook.jsx"));
     }
   };
 
@@ -228,7 +228,7 @@ const handleCreateAssignment = async () => {
 
     fetchGradebook();
   } catch (err) {
-    console.error("Failed to create assignment", err);
+    (void ["Failed to create assignment",err], console.error("School operation event: TeacherGradebook.jsx"));
   }
 };
     // -----------------------------

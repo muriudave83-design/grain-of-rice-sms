@@ -28,7 +28,7 @@ router.get("/classes/:classId/students", async (req, res) => {
 
     res.json(students);
   } catch (err) {
-    console.error("Failed to fetch class students:", err);
+    (void ["Failed to fetch class students:",err], console.error("School operation event: admin.class.students.routes.ts"));
     res.status(500).json({ message: "Failed to fetch students" });
   }
 });

@@ -22,7 +22,7 @@ export default function AdminClassStudents() {
       );
       setStudents(res.data || []);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: AdminClassStudents.jsx"));
       setError("Failed to load students");
     } finally {
       setLoading(false);

@@ -95,7 +95,7 @@ router.get(
         termId = Number(req.query.termId);
       }
 
-      console.log("📘 TERM FILTER:", termId);
+      (void ["📘 TERM FILTER:",termId], console.info("School operation event: reportCardRoutes.ts"));
 
       const student = await prisma.student.findFirst({
         where: { userId: user.id },
@@ -228,7 +228,7 @@ router.get(
       });
 
     } catch (err) {
-      console.error("❌ /me route error:", err);
+      (void ["❌ /me route error:",err], console.error("School operation event: reportCardRoutes.ts"));
 
       res.status(500).json({
         message: "Failed to load student report card",
@@ -306,7 +306,7 @@ router.get(
       return res.json(reportCard);
 
     } catch (err) {
-      console.error("❌ Parent report card error:", err);
+      (void ["❌ Parent report card error:",err], console.error("School operation event: reportCardRoutes.ts"));
 
       res.status(500).json({
         message: "Failed to load report card",
@@ -492,10 +492,7 @@ router.get(
       });
 
     } catch (err) {
-      console.error(
-        "Report card generation failed:",
-        err
-      );
+      (void ["Report card generation failed:",err], console.error("School operation event: reportCardRoutes.ts"));
 
       res.status(500).json({
         message: "Failed to generate report card",
@@ -526,7 +523,7 @@ router.get(
         });
       }
 
-      console.log("USER:", req.user);
+      (void ["USER:",req.user], console.info("School operation event: reportCardRoutes.ts"));
 
       let classIdParam = req.params.classId;
 
@@ -749,7 +746,7 @@ router.get(
       return res.json(results);
 
     } catch (err) {
-      console.error("🔥 REAL ERROR:", err);
+      (void ["🔥 REAL ERROR:",err], console.error("School operation event: reportCardRoutes.ts"));
 
       res.status(500).json({
         message: "Failed to load report cards",

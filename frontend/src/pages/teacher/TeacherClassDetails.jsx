@@ -18,7 +18,7 @@ export default function TeacherClassDetails() {
       const res = await apiClient.get(`/teacher/class/${id}/students`);
       setStudents(res.data || []);
     } catch (err) {
-      console.error("FETCH STUDENTS ERROR:", err);
+      (void ["FETCH STUDENTS ERROR:",err], console.error("School operation event: TeacherClassDetails.jsx"));
       setStudents([]);
     }
   };

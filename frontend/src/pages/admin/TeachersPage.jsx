@@ -33,7 +33,7 @@ export default function TeachersPage() {
       setSubjects(subjectsRes.data);
       setAssignments(assignmentsRes.data);
     } catch (err) {
-      console.error("Failed to load teacher-subject assignments", err);
+      (void ["Failed to load teacher-subject assignments",err], console.error("School operation event: TeachersPage.jsx"));
     } finally {
       setLoading(false);
     }
@@ -48,7 +48,7 @@ export default function TeachersPage() {
       setShowForm(false);
       fetchData();
     } catch (err) {
-      console.error("Failed to assign subject to teacher", err);
+      (void ["Failed to assign subject to teacher",err], console.error("School operation event: TeachersPage.jsx"));
       alert(err?.response?.data?.message || err?.message || "Failed to assign teacher");
     }
   }
@@ -60,7 +60,7 @@ export default function TeachersPage() {
       await api.delete(`/admin/teacher-subjects/${a.id}`);
       fetchData();
     } catch (err) {
-      console.error("Failed to remove assignment", err);
+      (void ["Failed to remove assignment",err], console.error("School operation event: TeachersPage.jsx"));
       alert(err?.response?.data?.message || err?.message || "Failed to remove assignment");
     }
   }

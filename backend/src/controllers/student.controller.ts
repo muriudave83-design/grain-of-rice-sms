@@ -1,3 +1,4 @@
+import {historicalTeacherAllowed} from "../services/historicalEnrollment.service";
 import { Request, Response } from "express";
 import { prisma } from "../prisma/client";
 import { summarizeAttendanceDays } from "../services/attendance/attendanceDomain";
@@ -7,20 +8,22 @@ export const getStudentTranscript = async (
   req: Request,
   res: Response
 ) => {
+  if(req.user?.role === "STUDENT" || req.user?.role === "PARENT")return res.status(403).json({message:"Use Academic history to view your published results."});
   const studentId = Number(req.params.id);
 
   try {
     const transcripts = await prisma.transcript.findMany({
       where: { studentId },
       include: {
-        entries: true,
+        entries: true,term:true,
       },
       orderBy: { createdAt: "desc" },
     });
 
-    res.json(transcripts);
+    const allowed=req.user!.role==="ADMIN"?transcripts:(await Promise.all(transcripts.map(async t=>await historicalTeacherAllowed(prisma,req.user!.id,t.classId,t.termId)?t:null))).filter(Boolean);
+    res.json(allowed);
   } catch (err) {
-    console.error("FETCH TRANSCRIPT ERROR:", err);
+
 
     res.status(500).json({
       message: "Failed to fetch transcript",
@@ -54,7 +57,7 @@ export const addContactLog = async (
 
     res.status(201).json(log);
   } catch (err) {
-    console.error("ADD CONTACT LOG ERROR:", err);
+
 
     res.status(500).json({
       message: "Failed to add contact log",
@@ -104,7 +107,7 @@ export const getStudentDetails = async (
       logs,
     });
   } catch (err) {
-    console.error("GET STUDENT DETAILS ERROR:", err);
+
 
     res.status(500).json({
       message: "Failed to fetch student details",
@@ -132,7 +135,7 @@ export const updateHealth = async (
       message: "Health notes updated",
     });
   } catch (err) {
-    console.error("UPDATE HEALTH ERROR:", err);
+
 
     res.status(500).json({
       message: "Failed to update health notes",

@@ -46,7 +46,7 @@ export default function CombinedGradebook() {
             setFields((previous) => ({ ...previous, [key]: finishSave(previous[key], saving.sequence, authoritative) }));
             return;
           }
-        } catch (reconcileError) { console.error("Combined score reconciliation failed", reconcileError); }
+        } catch (reconcileError) { (void ["Combined score reconciliation failed",reconcileError], console.error("School operation event: CombinedGradebook.jsx")); }
       }
       setFields((previous) => ({ ...previous, [key]: failSave(previous[key], saving.sequence, error.message, error?.response?.status === 409, error?.response?.data?.details?.current?.score) }));
     }

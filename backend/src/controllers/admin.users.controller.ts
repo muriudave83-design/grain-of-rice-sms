@@ -1,3 +1,5 @@
+import {randomBytes} from "node:crypto";
+import {issueAccountAccess,safeUserSelect} from "../services/accountAccess.service";
 import { Request, Response } from "express";
 import bcrypt from "bcrypt";
 import { prisma } from "../prisma/client";
@@ -42,10 +44,7 @@ export const listUsers = async (
 
     return res.json(users);
   } catch (err) {
-    console.error(
-      "Failed to list users:",
-      err
-    );
+
 
     return res
       .status(500)
@@ -137,6 +136,7 @@ export const archiveUser = async (
             // ✅ ARCHIVE USER
             isArchived: true,
             isActive: false,
+            authVersion:{increment:1},
           },
     });
 
@@ -155,10 +155,7 @@ export const archiveUser = async (
       message: "User archived successfully.",
     });
   } catch (error) {
-    console.error(
-      "Failed to archive user:",
-      error
-    );
+
 
     return res.status(500).json({
       message: "Failed to archive user.",
@@ -206,42 +203,9 @@ export const resetUserPassword = async (
       });
     }
 
-    const tempPassword = Math.random()
-      .toString(36)
-      .slice(-8);
-
-    const hashedPassword =
-      await bcrypt.hash(tempPassword, 10);
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: {
-        password: hashedPassword,
-        mustChangePassword: true,
-      },
-    });
-
-    await createAuditLog({
-      action:
-        AuditAction.USER_PASSWORD_RESET,
-      entityType: "User",
-      entityId: String(user.id),
-      actorUserId: String(req.user.id),
-      actorRole: req.user.role,
-      metadata: {
-        email: user.email,
-      },
-    });
-
-    return res.json({
-      message: "Password reset successful",
-      temporaryPassword: tempPassword,
-    });
+    return res.json({message:"Deliver the private recovery link directly to the account owner.",...await issueAccountAccess(prisma,userId,"RESET",req.user.id)});
   } catch (error) {
-    console.error(
-      "Failed to reset password:",
-      error
-    );
+
 
     return res.status(500).json({
       message: "Failed to reset password",
@@ -263,7 +227,8 @@ async function createUserInternal(
 ) {
   try {
     // ✅ FIXED: accept password instead of tempPassword
-    const { name, password } = req.body;
+    const { name } = req.body;
+    const password=randomBytes(32).toString("base64url");
 
     const tempPassword = password;
 
@@ -325,12 +290,10 @@ async function createUserInternal(
       name: user.name,
       email: user.email,
       role: user.role,
+      ...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id),
     });
   } catch (error) {
-    console.error(
-      "Failed to create user:",
-      error
-    );
+
 
     return res.status(500).json({
       message: "Failed to create user",
@@ -454,6 +417,7 @@ export const updateUser = async (
 
     const updatedUser =
       await prisma.user.update({
+        select:safeUserSelect,
         where: { id: userId },
         data: {
           name: name ?? user.name,
@@ -481,10 +445,7 @@ export const updateUser = async (
       user: updatedUser,
     });
   } catch (error) {
-    console.error(
-      "Failed to update user:",
-      error
-    );
+
 
     return res.status(500).json({
       message: "Failed to update user",

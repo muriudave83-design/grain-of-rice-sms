@@ -96,7 +96,7 @@ router.get(
       });
 
     } catch (error: any) {
-      console.error(error);
+      (void [error], console.error("School operation event: termRoutes.ts"));
 
       return res.status(500).json({
         message: "Failed to validate term",

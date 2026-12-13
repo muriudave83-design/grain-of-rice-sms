@@ -24,7 +24,7 @@ router.get(
 
       res.json(classes);
     } catch (error) {
-      console.error("❌ Failed to list admin classes:", error);
+      (void ["❌ Failed to list admin classes:",error], console.error("School operation event: classes.ts"));
       res.status(500).json({ message: "Failed to load classes" });
     }
   }
@@ -54,7 +54,7 @@ router.post(
 
       res.status(201).json(cls);
     } catch (error) {
-      console.error("❌ Failed to create class:", error);
+      (void ["❌ Failed to create class:",error], console.error("School operation event: classes.ts"));
       res.status(500).json({ message: "Failed to create class" });
     }
   }
@@ -89,7 +89,7 @@ router.get(
 
       res.json(classes);
     } catch (error) {
-      console.error("❌ Failed to load teacher classes:", error);
+      (void ["❌ Failed to load teacher classes:",error], console.error("School operation event: classes.ts"));
       res.status(500).json({ message: "Failed to load classes" });
     }
   }
@@ -124,7 +124,7 @@ router.get(
 
       res.json(subjects.map((cs) => cs.subject));
     } catch (err) {
-      console.error("❌ Failed to load subjects:", err);
+      (void ["❌ Failed to load subjects:",err], console.error("School operation event: classes.ts"));
       res.status(500).json({ message: "Failed to load subjects" });
     }
   }
@@ -171,10 +171,7 @@ router.get(
 
       return res.json(students);
     } catch (error) {
-      console.error(
-        "❌ Failed to fetch students by class:",
-        error
-      );
+      (void ["❌ Failed to fetch students by class:",error], console.error("School operation event: classes.ts"));
 
       return res.status(500).json({
         message: "Failed to fetch students",

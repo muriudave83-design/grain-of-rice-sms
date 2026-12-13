@@ -13,21 +13,13 @@ export default function ProtectedRoute({ allowedRoles }) {
   }
 
   // 🧪 DEBUG
-  console.log("AUTH DEBUG:", {
-    token,
-    user,
-    loading,
-    path: location.pathname,
-  });
+
 
   const isChangePasswordRoute = location.pathname === "/change-password";
 
   // ✅ ALLOW ACCESS TO CHANGE PASSWORD EVEN IF TOKEN IS MISSING
   if ((!token || !user) && !isChangePasswordRoute) {
-    console.error(
-      "🚨 Invalid auth state → forcing logout from:",
-      location.pathname
-    );
+
 
     localStorage.clear();
 
@@ -45,17 +37,14 @@ export default function ProtectedRoute({ allowedRoles }) {
     user?.mustChangePassword &&
     !isChangePasswordRoute
   ) {
-    console.log("🔐 Redirecting to forced password change");
+
 
     return <Navigate to="/change-password" replace />;
   }
 
   // 🚫 ROLE CHECK
   if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    console.warn("🚫 Role mismatch", {
-      required: allowedRoles,
-      actual: user?.role,
-    });
+
 
     return <div>Access restricted</div>;
   }

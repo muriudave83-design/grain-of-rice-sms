@@ -10,7 +10,7 @@ export default function App() {
     const originalClear = localStorage.clear;
 
     localStorage.removeItem = function (key) {
-      console.warn("⚠️ localStorage.removeItem CALLED:", key);
+      (void ["⚠️ localStorage.removeItem CALLED:",key], console.warn("School operation event: App.jsx"));
       return originalRemove.apply(this, arguments);
     };
 

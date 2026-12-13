@@ -1,3 +1,4 @@
+import {jwtSecret} from "../utils/jwtConfiguration";
 import jwt from "jsonwebtoken";
 import bcrypt from "bcrypt";
 import { prisma } from "../prisma/client";
@@ -20,7 +21,7 @@ export async function login({ email, password }: LoginInput) {
     where: { email },
   });
 
-  if (!user) {
+  if (!user || !user.isActive || user.isArchived || user.mustChangePassword) {
     throw new Error("Invalid credentials");
   }
 
@@ -38,10 +39,11 @@ export async function login({ email, password }: LoginInput) {
   const token = jwt.sign(
     {
       id: user.id,
+      authVersion:user.authVersion,
       email: user.email,
       role: user.role,
     },
-    process.env.JWT_SECRET || "dev_secret",
+    jwtSecret(),
     { expiresIn: "7d" }
   );
 

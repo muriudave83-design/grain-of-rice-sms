@@ -1,3 +1,5 @@
+import {calculatePointsPercentage} from "../services/assignmentPointsPercentage.service";
+import {historicalScope, historicalTeacherAllowed} from "../services/historicalEnrollment.service";
 import { Request, Response } from "express";
 import { prisma } from "../prisma/client";
 import { AssessmentStatus } from "@prisma/client";
@@ -14,12 +16,7 @@ export const getGradebookGrid = async (req: Request, res: Response) => {
       });
     }
 
-    const assigned = await prisma.teacherSubject.findFirst({
-      where: { teacherId: req.user!.id, classId, subjectId, isActive: true, class: { isArchived: false } },
-      select: { id: true },
-    });
-    if (!assigned) return res.status(403).json({ message: "Active teacher assignment required" });
-
+    if(!await historicalTeacherAllowed(prisma,req.user!.id,classId,termId,subjectId))return res.status(403).json({message:"Not authorized for this historical class/term"});
     // 1️⃣ Assessments for class + subject + term
     const assessments = await prisma.assessment.findMany({
       where: { classId, subjectId, termId },
@@ -44,7 +41,7 @@ export const getGradebookGrid = async (req: Request, res: Response) => {
 
     // 3️⃣ Students in class
     const students = await prisma.student.findMany({
-      where: { classId },
+      where: await historicalScope(prisma,classId,termId),
       orderBy: { firstName: "asc" },
       select: {
         id: true,
@@ -90,55 +87,8 @@ export const getGradebookGrid = async (req: Request, res: Response) => {
       const studentScores = scoreMap[student.id] || {};
       const categoryBuckets: Record<number, number[]> = {};
 
-      // group normalized scores per category
-      for (const assessment of assessments) {
-        const score = studentScores[String(assessment.id)];
-
-        if (
-          score != null &&
-          assessment.categoryId &&
-          assessment.maxScore > 0
-        ) {
-          const value = score / assessment.maxScore;
-
-          if (!categoryBuckets[assessment.categoryId]) {
-            categoryBuckets[assessment.categoryId] = [];
-          }
-
-          categoryBuckets[assessment.categoryId].push(value);
-        }
-      }
-
-      // ✅ NEW: compute weighted average (no inflation)
-      let weightedTotal = 0;
-      let activeWeightTotal = 0;
-
-      const missingCategories: number[] = [];
-
-      for (const category of categories) {
-        const categoryId = category.id;
-        const values = categoryBuckets[categoryId] || [];
-        const weight = (category.weight ?? 0) / 100;
-
-        if (!weight) continue;
-
-        // Ignore completely ungraded categories
-        if (values.length === 0) {
-          missingCategories.push(categoryId);
-          continue;
-        }
-
-        const categoryAverage =
-          values.reduce((a, b) => a + b, 0) / values.length;
-
-        weightedTotal += categoryAverage * weight;
-        activeWeightTotal += weight;
-      }
-
-      const average =
-        activeWeightTotal > 0
-          ? Number((weightedTotal / activeWeightTotal).toFixed(2))
-          : null;
+      const missingCategories:number[]=[];
+      const average=calculatePointsPercentage(student.id,activeAssessments.map(a=>({maxPoints:a.maxScore,scores:studentScores[String(a.id)]===undefined?[]:[{studentId:student.id,score:studentScores[String(a.id)]}]})));
 
       // better missing count (only published)
       const missingCount =
@@ -164,7 +114,7 @@ export const getGradebookGrid = async (req: Request, res: Response) => {
     });
 
   } catch (err) {
-    console.error("Failed to build gradebook grid:", err);
+    (void ["Failed to build gradebook grid:",err], console.error("School operation event: gradebookGrid.controller.ts"));
     res.status(500).json({
       message: "Failed to load gradebook",
     });

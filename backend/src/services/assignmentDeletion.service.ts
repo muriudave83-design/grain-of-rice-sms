@@ -35,7 +35,7 @@ export async function deleteOwnedAssignment(
       where: {
         subjectId: assignment.teacherSubject.subjectId,
         termId: assignment.termId,
-        student: { classId: assignment.teacherSubject.classId },
+        student: { grades: { some: { termId: assignment.termId, term: { classId: assignment.teacherSubject.classId } } } },
       },
     });
     const scoreCount = assignment._count.scores;
@@ -53,7 +53,7 @@ export async function deleteOwnedAssignment(
         where: {
           subjectId: assignment.teacherSubject.subjectId,
           termId: assignment.termId,
-          student: { classId: assignment.teacherSubject.classId },
+          student: { grades: { some: { termId: assignment.termId, term: { classId: assignment.teacherSubject.classId } } } },
         },
       });
     }

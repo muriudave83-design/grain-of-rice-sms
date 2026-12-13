@@ -32,8 +32,8 @@ export default function CreateParentPage() {
     await apiClient.post("/admin/parents", form);
     navigate("/dashboard/admin/parents");
   } catch (err) {
-    console.error("❌ FULL ERROR:", err);
-    console.log("👉 BACKEND RESPONSE:", err.response?.data);
+    (void ["❌ FULL ERROR:",err], console.error("School operation event: CreateParentPage.jsx"));
+    (void ["👉 BACKEND RESPONSE:",err.response?.data], console.info("School operation event: CreateParentPage.jsx"));
 
     alert(err.response?.data?.message || "Failed to create parent");
   } finally {

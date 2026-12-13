@@ -1,3 +1,4 @@
+import {historicalStudentWhere,historicalTeacherAllowed} from "./historicalEnrollment.service";
 import { AssessmentType, Prisma } from "@prisma/client";
 import { compareAndSetScore, hasRequiredPrecondition, lockScoreWriteScope, SavePreconditionError, validateLockedScoreScope } from "./optimisticSave.service";
 
@@ -148,7 +149,7 @@ export async function setTeachingGroupActive(client: any, groupId: number, activ
   }, serializable);
 }
 
-async function loadWorkspace(client: any, groupId: number, teacherId: number, requireOwner = false) {
+async function loadWorkspace(client: any, groupId: number, teacherId: number, requireOwner = false, historicalRead = false, historicalPeriodId?:number) {
   const group = await client.teachingGroup.findFirst({
     where: { id: groupId, isActive: true },
     include: {
@@ -168,9 +169,11 @@ async function loadWorkspace(client: any, groupId: number, teacherId: number, re
   if (group.classes.length < 2) throw new CombinedTeachingGroupError(409, "Combined group has fewer than two active lanes");
   for (const lane of group.classes) {
     assertLifecycle(lane.isActive, lane.endedAt, "Teaching group lane");
+    const readTerm=historicalRead?lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===(historicalPeriodId??group.periods[0]?.id))?.term:null;
+    const historyAllowed=readTerm?await historicalTeacherAllowed(client,teacherId,lane.classSubject.classId,readTerm.id,lane.classSubject.subjectId):false;
     const coverage = lane.members.filter((member: any) =>
       member.teacherSubject.teacherId === teacherId &&
-      member.teacherSubject.isActive &&
+      (historicalRead ? historyAllowed : member.teacherSubject.isActive) &&
       (!requireOwner || member.isAssignmentOwner),
     );
     if (!coverage.length) throw new CombinedTeachingGroupError(403, requireOwner ? "Assignment-owner coverage is required across every active lane" : "Active teaching coverage is required across every active lane");
@@ -189,13 +192,13 @@ export async function listTeacherGroups(client: any, teacherId: number) {
 }
 
 export async function getCombinedRoster(client: any, groupId: number, teacherId: number, periodId?: number) {
-  const group = await loadWorkspace(client, groupId, teacherId, false);
+  const group = await loadWorkspace(client, groupId, teacherId, false, true, periodId);
   const period = group.periods.find((item: any) => !periodId || item.id === periodId) || group.periods[0];
   if (!period) throw new CombinedTeachingGroupError(409, "Combined group has no configured period");
   const mappings = group.classes.map((lane: any) => lane.termMappings.find((mapping: any) => mapping.teachingGroupPeriodId === period.id));
   if (mappings.some((mapping: any) => !mapping)) throw new CombinedTeachingGroupError(409, "Every active lane needs a Term mapping");
   const classIds = group.classes.map((lane: any) => lane.classSubject.classId);
-  const students = await client.student.findMany({ where: { classId: { in: classIds }, isArchived: false }, orderBy: [{ classId: "asc" }, { firstName: "asc" }, { lastName: "asc" }] });
+  const rosters=await Promise.all(group.classes.map(async(lane:any)=>({laneId:lane.id,students:await client.student.findMany({where:historicalStudentWhere(lane.classSubject.classId,lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===period.id).term),orderBy:[{firstName:"asc"},{lastName:"asc"},{id:"asc"}]})})));
   const assignments = await client.combinedAssignment.findMany({
     where: { teachingGroupPeriodId: period.id, deletedAt: null },
     orderBy: [{ position: "asc" }, { id: "asc" }],
@@ -210,7 +213,7 @@ export async function getCombinedRoster(client: any, groupId: number, teacherId:
       class: lane.classSubject.class,
       subject: lane.classSubject.subject,
       term: lane.termMappings.find((mapping: any) => mapping.teachingGroupPeriodId === period.id)?.term,
-      students: students.filter((student: any) => student.classId === lane.classSubject.classId),
+      students: rosters.find((r:any)=>r.laneId===lane.id)?.students??[],
     })),
     assignments: assignments.map((logical: any) => ({
       ...logical,
@@ -360,7 +363,7 @@ export async function setCombinedAssignmentLock(client: any, groupId: number, te
     if (!isLocked) {
       for (const child of logical.children) {
         if (child.assignment.term.isLocked) throw new CombinedTeachingGroupError(409, "A mapped Term is locked");
-        if (await tx.grade.findFirst({ where: { subjectId: child.assignment.teacherSubject.subjectId, termId: child.assignment.termId, student: { classId: child.assignment.teacherSubject.classId } } })) {
+        if (await tx.grade.findFirst({ where: { subjectId: child.assignment.teacherSubject.subjectId, termId: child.assignment.termId, student: { grades: { some: { termId: child.assignment.termId, term: { classId: child.assignment.teacherSubject.classId } } } } } })) {
           throw new CombinedTeachingGroupError(409, "Published final-grade assignments cannot be unlocked");
         }
       }
@@ -392,7 +395,7 @@ export async function previewCombinedAssignmentDelete(client: any, groupId: numb
   const logical = await ownedLogical(client, groupId, teacherId, logicalId);
   const lanes = [];
   for (const child of logical.children) {
-    const publishedGradeCount = await client.grade.count({ where: { subjectId: child.assignment.teacherSubject.subjectId, termId: child.assignment.termId, student: { classId: child.assignment.teacherSubject.classId } } });
+    const publishedGradeCount = await client.grade.count({ where: { subjectId: child.assignment.teacherSubject.subjectId, termId: child.assignment.termId, student: { grades: { some: { termId: child.assignment.termId, term: { classId: child.assignment.teacherSubject.classId } } } } } });
     lanes.push({ teachingGroupClassId: child.teachingGroupClassId, classId: child.assignment.teacherSubject.classId, termId: child.assignment.termId, scoreCount: child.assignment.scores.length, publishedGradeCount });
   }
   const scoreCount = lanes.reduce((sum, lane) => sum + lane.scoreCount, 0);
@@ -409,7 +412,7 @@ export async function deleteCombinedAssignment(client: any, groupId: number, tea
     for (const child of logical.children) {
       await tx.score.deleteMany({ where: { assignmentId: child.assignmentId } });
       const lanePreview = preview.lanes.find((lane) => lane.teachingGroupClassId === child.teachingGroupClassId)!;
-      if (lanePreview.publishedGradeCount) await tx.grade.deleteMany({ where: { subjectId: child.assignment.teacherSubject.subjectId, termId: child.assignment.termId, student: { classId: child.assignment.teacherSubject.classId } } });
+      if (lanePreview.publishedGradeCount) await tx.grade.deleteMany({ where: { subjectId: child.assignment.teacherSubject.subjectId, termId: child.assignment.termId, student: { grades: { some: { termId: child.assignment.termId, term: { classId: child.assignment.teacherSubject.classId } } } } } });
       await tx.assignment.delete({ where: { id: child.assignmentId } });
     }
     await tx.combinedAssignment.update({ where: { id: logical.id }, data: { deletedAt: new Date() } });

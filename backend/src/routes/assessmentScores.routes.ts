@@ -29,8 +29,8 @@ router.get(
   async (req, res) => {
     try {
       console.log("🔥 SCORES ROUTE HIT");
-      console.log("PARAM ID =", req.params.id);
-      console.log("USER =", req.user);
+      (void ["PARAM ID =",req.params.id], console.info("School operation event: assessmentScores.routes.ts"));
+      (void ["USER =",req.user], console.info("School operation event: assessmentScores.routes.ts"));
 
       const id = Number(req.params.id);
       const user = req.user!;
@@ -103,7 +103,7 @@ router.get(
 
       const students = enrollments.map((e: any) => e.student);
 
-      console.log("STUDENTS FOUND =", students.length);
+      (void ["STUDENTS FOUND =",students.length], console.info("School operation event: assessmentScores.routes.ts"));
 
       res.json({
         assessment: {
@@ -116,7 +116,7 @@ router.get(
         scores: assessment.scores,
       });
     } catch (error) {
-      console.error("GET SCORES ERROR", error);
+      (void ["GET SCORES ERROR",error], console.error("School operation event: assessmentScores.routes.ts"));
       res.status(500).json({ message: "Failed to load scores" });
     }
   }
@@ -203,7 +203,7 @@ router.post(
 
       res.json({ message: "Scores saved" });
     } catch (error) {
-      console.error("SAVE SCORES ERROR", error);
+      (void ["SAVE SCORES ERROR",error], console.error("School operation event: assessmentScores.routes.ts"));
       res.status(500).json({ message: "Failed to save scores" });
     }
   }
@@ -286,7 +286,7 @@ router.post(
         message: "Assessment submitted, grades computed, and report cards regenerated",
       });
     } catch (error) {
-      console.error("SUBMIT ERROR", error);
+      (void ["SUBMIT ERROR",error], console.error("School operation event: assessmentScores.routes.ts"));
       res.status(500).json({
         message: "Failed to submit assessment",
       });

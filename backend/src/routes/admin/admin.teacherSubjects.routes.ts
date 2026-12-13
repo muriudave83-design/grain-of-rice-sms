@@ -45,7 +45,7 @@ router.get(
 
       res.json(result);
     } catch (error) {
-      console.error(error);
+      (void [error], console.error("School operation event: admin.teacherSubjects.routes.ts"));
       res.status(500).json({ message: "Failed to load assignments" });
     }
   }
@@ -142,7 +142,7 @@ router.post(
           message: "Academic structure changed concurrently; refresh and try again",
         });
       }
-      console.error(error);
+      (void [error], console.error("School operation event: admin.teacherSubjects.routes.ts"));
       res.status(500).json({ message: "Failed to assign teacher" });
     }
   }
@@ -165,7 +165,7 @@ router.patch(
           : "Teacher assignment ended successfully.",
       });
     } catch (error) {
-      console.error(error);
+      (void [error], console.error("School operation event: admin.teacherSubjects.routes.ts"));
       return res.status(500).json({ message: "Failed to end teacher assignment" });
     }
   },
@@ -191,7 +191,7 @@ router.patch(
           : "Teacher assignment reactivated.",
       });
     } catch (error) {
-      console.error(error);
+      (void [error], console.error("School operation event: admin.teacherSubjects.routes.ts"));
       return res.status(500).json({ message: "Failed to reactivate teacher assignment" });
     }
   },
@@ -251,7 +251,7 @@ router.delete(
 
       res.json({ message: "Assignment removed" });
     } catch (error) {
-      console.error(error);
+      (void [error], console.error("School operation event: admin.teacherSubjects.routes.ts"));
       res.status(500).json({
         message: "Unable to remove the teacher assignment safely",
       });

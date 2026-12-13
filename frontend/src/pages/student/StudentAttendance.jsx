@@ -21,11 +21,11 @@ const StudentAttendance = () => {
 
         const res = await api.get("/attendance/student");
 
-        console.log("ATTENDANCE DATA:", res.data);
+        (void ["ATTENDANCE DATA:",res.data], console.info("School operation event: StudentAttendance.jsx"));
 
         setAttendance(res.data);
       } catch (err) {
-        console.error(err);
+        (void [err], console.error("School operation event: StudentAttendance.jsx"));
         setError("Failed to load attendance");
       } finally {
         setLoading(false);

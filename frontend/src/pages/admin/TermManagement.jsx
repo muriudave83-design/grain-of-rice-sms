@@ -49,11 +49,11 @@ export default function TermManagement() {
       if (Array.isArray(data)) {
         setTerms(data);
       } else {
-        console.error("Invalid terms response:", data);
+        (void ["Invalid terms response:",data], console.error("School operation event: TermManagement.jsx"));
         setTerms([]);
       }
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TermManagement.jsx"));
       setTerms([]);
     }
   }
@@ -74,11 +74,11 @@ export default function TermManagement() {
       if (Array.isArray(data)) {
         setClasses(data);
       } else {
-        console.error("Invalid classes response:", data);
+        (void ["Invalid classes response:",data], console.error("School operation event: TermManagement.jsx"));
         setClasses([]);
       }
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TermManagement.jsx"));
       setClasses([]);
     }
   }
@@ -141,7 +141,7 @@ export default function TermManagement() {
 
       fetchTerms();
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TermManagement.jsx"));
     }
   }
 
@@ -167,7 +167,7 @@ export default function TermManagement() {
 
       const data = await res.json();
 
-      console.log("UPDATE RESPONSE:", data);
+      (void ["UPDATE RESPONSE:",data], console.info("School operation event: TermManagement.jsx"));
 
       if (!res.ok) {
         alert(data.message || "Failed to update term");
@@ -178,7 +178,7 @@ export default function TermManagement() {
 
       fetchTerms();
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TermManagement.jsx"));
       alert("Update crashed");
     }
   }
@@ -197,7 +197,7 @@ export default function TermManagement() {
 
       fetchTerms();
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TermManagement.jsx"));
     }
   }
 
@@ -216,7 +216,7 @@ async function openDeletePreview(id) {
     setDeletePreview(data);
     setDeleteConfirmation("");
   } catch (err) {
-    console.error(err);
+    (void [err], console.error("School operation event: TermManagement.jsx"));
     alert("Failed to preview term deletion");
   }
 }
@@ -245,7 +245,7 @@ async function deleteTermData() {
     setDeleteConfirmation("");
     fetchTerms();
   } catch (err) {
-    console.error(err);
+    (void [err], console.error("School operation event: TermManagement.jsx"));
     alert("Term deletion rolled back");
   } finally {
     setDeleteBusy(false);
@@ -273,7 +273,7 @@ async function previewNewTerm() {
     setStartPreview(data);
     setStartConfirmation("");
   } catch (err) {
-    console.error(err);
+    (void [err], console.error("School operation event: TermManagement.jsx"));
     alert("Failed to preview new Term");
   } finally {
     setStartBusy(false);
@@ -305,7 +305,7 @@ async function startNewTerm() {
     setSchoolForm({ name: "", academicYear: "", startDate: "", endDate: "" });
     fetchTerms();
   } catch (err) {
-    console.error(err);
+    (void [err], console.error("School operation event: TermManagement.jsx"));
     alert("Start New Term rolled back");
   } finally {
     setStartBusy(false);

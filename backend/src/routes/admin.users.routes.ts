@@ -1,3 +1,5 @@
+import {randomBytes} from "node:crypto";
+import {issueAccountAccess} from "../services/accountAccess.service";
 import { Router } from "express";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma/client";
@@ -16,15 +18,7 @@ const router = Router();
 /**
  * Utility: Generate temporary password
  */
-function generateTempPassword(length = 10) {
-  const chars =
-    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
-  let password = "";
-  for (let i = 0; i < length; i++) {
-    password += chars.charAt(Math.floor(Math.random() * chars.length));
-  }
-  return password;
-}
+function generateTempPassword() { return randomBytes(32).toString("base64url"); }
 
 /**
  * ✅ GET /api/admin/stats
@@ -49,7 +43,7 @@ router.get(
         classes,
       });
     } catch (error) {
-      console.error("Failed to load admin stats:", error);
+
       return res.status(500).json({ message: "Failed to load stats" });
     }
   }
@@ -120,23 +114,9 @@ router.patch(
         });
       }
 
-      const tempPassword = generateTempPassword();
-      const hashedPassword = await bcrypt.hash(tempPassword, 10);
-
-      await prisma.user.update({
-        where: { id: userId },
-        data: {
-          password: hashedPassword,
-          mustChangePassword: true,
-        },
-      });
-
-      return res.json({
-        message: "Password reset successfully",
-        temporaryPassword: tempPassword,
-      });
+      return res.json({message:"Deliver this private single-use link directly to the account owner.",...await issueAccountAccess(prisma,userId,"RESET",req.user.id)});
     } catch (error) {
-      console.error("Failed to reset password:", error);
+
       return res.status(500).json({
         message: "Failed to reset password",
       });
@@ -153,7 +133,8 @@ router.post(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      const { name, password } = req.body;
+      const { name } = req.body;
+      const password=generateTempPassword();
       const email = typeof req.body.email === "string"
         ? normalizeEmail(req.body.email)
         : "";
@@ -180,9 +161,9 @@ router.post(
         select: { id: true, name: true, email: true, role: true },
       });
 
-      return res.status(201).json(user);
+      return res.status(201).json({...user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id)});
     } catch (error: any) {
-      console.error("Failed to create teacher:", error);
+
       return res.status(400).json({ message: error.message });
     }
   }
@@ -224,7 +205,8 @@ router.post(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      const { name, password } = req.body;
+      const { name } = req.body;
+      const password=generateTempPassword();
       const email = typeof req.body.email === "string"
         ? normalizeEmail(req.body.email)
         : "";
@@ -250,9 +232,9 @@ router.post(
         select: { id: true, name: true, email: true, role: true },
       });
 
-      return res.status(201).json(user);
+      return res.status(201).json({...user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id)});
     } catch (error: any) {
-      console.error("Failed to create admin:", error);
+
       return res.status(400).json({ message: error.message });
     }
   }
@@ -267,7 +249,8 @@ router.post(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      const { name, password } = req.body;
+      const { name } = req.body;
+      const password=generateTempPassword();
       const email = typeof req.body.email === "string"
         ? normalizeEmail(req.body.email)
         : "";
@@ -303,12 +286,9 @@ router.post(
         select: { id: true, name: true, email: true, role: true },
       });
 
-      return res.status(201).json(user);
+      return res.status(201).json({...user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id)});
     } catch (error: any) {
-      console.error(
-        "Failed to create attendance officer:",
-        error
-      );
+
 
       return res.status(400).json({
         message: error.message,
@@ -326,7 +306,8 @@ router.post(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      const { name, password } = req.body;
+      const { name } = req.body;
+      const password=generateTempPassword();
       const email = typeof req.body.email === "string"
         ? normalizeEmail(req.body.email)
         : "";
@@ -366,9 +347,9 @@ router.post(
         },
       });
 
-      return res.status(201).json(user);
+      return res.status(201).json({...user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id)});
     } catch (error: any) {
-      console.error("Failed to create parent:", error);
+
       return res.status(400).json({ message: error.message });
     }
   }
@@ -447,9 +428,9 @@ router.post(
         return created;
       });
 
-      return res.status(201).json(user);
+      return res.status(201).json({...user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id)});
     } catch (error) {
-      console.error("Create student error:", error);
+
       return res.status(500).json({
         message: "Failed to create student user",
       });
@@ -514,7 +495,7 @@ router.post(
         message: "Student successfully linked to user",
       });
     } catch (error) {
-      console.error("Link user error:", error);
+
       return res.status(500).json({
         message: "Failed to link user",
       });

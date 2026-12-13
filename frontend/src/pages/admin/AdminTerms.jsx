@@ -34,18 +34,12 @@ export default function AdminTerms() {
       if (Array.isArray(res.data)) {
         setTerms(res.data);
       } else {
-        console.error(
-          "Invalid terms response:",
-          res.data
-        );
+        (void ["Invalid terms response:",res.data], console.error("School operation event: AdminTerms.jsx"));
 
         setTerms([]);
       }
     } catch (err) {
-      console.error(
-        "Failed to fetch terms:",
-        err
-      );
+      (void ["Failed to fetch terms:",err], console.error("School operation event: AdminTerms.jsx"));
 
       setTerms([]);
     } finally {
@@ -78,10 +72,7 @@ export default function AdminTerms() {
 
       fetchTerms();
     } catch (err) {
-      console.error(
-        "Failed to create term:",
-        err
-      );
+      (void ["Failed to create term:",err], console.error("School operation event: AdminTerms.jsx"));
 
       alert(
         "Failed to create term. Please try again."
@@ -111,10 +102,7 @@ export default function AdminTerms() {
 
       fetchTerms();
     } catch (err) {
-      console.error(
-        "Failed to update term:",
-        err
-      );
+      (void ["Failed to update term:",err], console.error("School operation event: AdminTerms.jsx"));
 
       alert(
         "Failed to update term."

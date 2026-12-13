@@ -60,7 +60,7 @@ export default function FinalGrades() {
         );
         if (selectedClass?.name) setClassName(selectedClass.name);
       } catch (err) {
-        console.error("Failed to load class name:", err);
+        (void ["Failed to load class name:",err], console.error("School operation event: FinalGrades.jsx"));
       }
     };
 
@@ -85,7 +85,7 @@ export default function FinalGrades() {
         );
         if (!cancelled) setData(res.data || []);
       } catch (err) {
-        console.error("Final Grades fetch error:", err);
+        (void ["Final Grades fetch error:",err], console.error("School operation event: FinalGrades.jsx"));
         if (cancelled) return;
         setData([]);
         setError(

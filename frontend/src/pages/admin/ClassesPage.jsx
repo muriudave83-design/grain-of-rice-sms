@@ -31,7 +31,7 @@ export default function ClassesPage() {
       setClasses(classesRes.data);
       setTeachers(teachersRes.data);
     } catch (err) {
-      console.error("Failed to load classes", err);
+      (void ["Failed to load classes",err], console.error("School operation event: ClassesPage.jsx"));
     } finally {
       setLoading(false);
     }
@@ -72,7 +72,7 @@ export default function ClassesPage() {
       setShowForm(false);
       fetchData();
     } catch (err) {
-      console.error("Failed to save class", err);
+      (void ["Failed to save class",err], console.error("School operation event: ClassesPage.jsx"));
     }
   }
 
@@ -84,7 +84,7 @@ export default function ClassesPage() {
       await api.delete(`/admin/classes/${cls.id}`);
       fetchData();
     } catch (err) {
-      console.error("Failed to archive class", err);
+      (void ["Failed to archive class",err], console.error("School operation event: ClassesPage.jsx"));
     }
   }
 

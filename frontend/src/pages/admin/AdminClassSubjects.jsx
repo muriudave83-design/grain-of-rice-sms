@@ -54,7 +54,7 @@ export default function AdminClassSubjects() {
       await apiClient.delete(`/admin/class-subjects/${id}`);
       loadAssignments(selectedClass);
     } catch (err) {
-      console.error("Failed to remove subject", err);
+      (void ["Failed to remove subject",err], console.error("School operation event: AdminClassSubjects.jsx"));
       alert(
         err.response?.data?.message ||
           "Failed to remove subject"

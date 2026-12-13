@@ -40,7 +40,7 @@ router.get(
       });
       return res.json(associations);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: admin.classSubjects.routes.ts"));
       return res.status(500).json({ message: "Failed to load classes configured for subject" });
     }
   },
@@ -77,7 +77,7 @@ router.get(
 
       res.json(data);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: admin.classSubjects.routes.ts"));
       res.status(500).json({ message: "Failed to load class subjects" });
     }
   }
@@ -128,7 +128,7 @@ router.post(
 
       res.json(created);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: admin.classSubjects.routes.ts"));
       res.status(500).json({
         message: "Failed to assign subject to class",
       });
@@ -171,7 +171,7 @@ router.delete(
           message: "Academic structure changed concurrently; refresh and try again",
         });
       }
-      console.error(err);
+      (void [err], console.error("School operation event: admin.classSubjects.routes.ts"));
       res.status(500).json({
         message: "Failed to remove subject from class",
       });

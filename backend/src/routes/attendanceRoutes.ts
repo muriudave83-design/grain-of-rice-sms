@@ -70,7 +70,7 @@ router.post(
     try {
       return await createAttendanceSession(req, res);
     } catch (err) {
-      console.error("Create attendance session error:", err);
+      (void ["Create attendance session error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Failed to create attendance session",
@@ -88,7 +88,7 @@ router.post(
     try {
       return await submitAttendanceSession(req, res);
     } catch (err) {
-      console.error("Submit attendance error:", err);
+      (void ["Submit attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Failed to submit attendance session",
@@ -106,7 +106,7 @@ router.post(
     try {
       return await saveAttendanceRecords(req, res);
     } catch (err) {
-      console.error("Save attendance error:", err);
+      (void ["Save attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Failed to save attendance records",
@@ -128,7 +128,7 @@ router.get(
     try {
       return await getTodaySession(req, res);
     } catch (err) {
-      console.error("Get today session error:", err);
+      (void ["Get today session error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not fetch today's session",
@@ -146,7 +146,7 @@ router.get(
     try {
       return await getAttendanceSession(req, res);
     } catch (err) {
-      console.error("Get session error:", err);
+      (void ["Get session error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not load session",
@@ -165,7 +165,7 @@ router.get(
     try {
       return await getAttendanceByClass(req, res);
     } catch (err) {
-      console.error("Get class attendance error:", err);
+      (void ["Get class attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not load class attendance",
@@ -183,7 +183,7 @@ router.get(
     try {
       return await getClassAttendance(req, res);
     } catch (err) {
-      console.error("Admin class attendance error:", err);
+      (void ["Admin class attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not load admin class attendance",
@@ -209,7 +209,7 @@ router.get(
     try {
       return await getAttendanceReport(req, res);
     } catch (err) {
-      console.error("Attendance report error:", err);
+      (void ["Attendance report error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not generate attendance report",
@@ -231,7 +231,7 @@ router.get(
     try {
       return await getStudentAttendanceSummary(req, res);
     } catch (err) {
-      console.error("Student attendance error:", err);
+      (void ["Student attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not load student attendance",
@@ -249,7 +249,7 @@ router.get(
     try {
       return await getStudentAbsenceCount(req, res);
     } catch (err) {
-      console.error("Student absence count error:", err);
+      (void ["Student absence count error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not fetch student absence count",
@@ -271,7 +271,7 @@ router.get(
     try {
       return await getParentAttendance(req, res);
     } catch (err) {
-      console.error("Parent attendance error:", err);
+      (void ["Parent attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not load parent attendance",
@@ -290,7 +290,7 @@ router.get(
     try {
       return await getParentAttendanceSummary(req, res);
     } catch (err) {
-      console.error("Parent summary error:", err);
+      (void ["Parent summary error:",err], console.error("School operation event: attendanceRoutes.ts"));
 
       return res.status(500).json({
         message: "Could not load parent summary",

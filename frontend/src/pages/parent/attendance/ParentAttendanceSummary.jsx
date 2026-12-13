@@ -12,7 +12,7 @@ export default function ParentAttendanceSummary() {
         const res = await api.get("/attendance/parent");
         setEntries(res.data || []);
       } catch (err) {
-        console.error("Failed to load attendance", err);
+        (void ["Failed to load attendance",err], console.error("School operation event: ParentAttendanceSummary.jsx"));
         setError("Failed to load attendance records");
       } finally {
         setLoading(false);

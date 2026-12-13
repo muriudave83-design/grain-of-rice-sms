@@ -15,7 +15,7 @@ router.get("/teacher-subject-handovers", async (req, res) => {
   try {
     return res.json(await listTeacherSubjectHandovers(prisma, active));
   } catch (error) {
-    console.error("LIST TEACHER HANDOVERS ERROR:", error);
+    (void ["LIST TEACHER HANDOVERS ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to list teacher handovers" });
   }
 });
@@ -34,7 +34,7 @@ router.post("/teacher-subject-handovers", async (req, res) => {
     }));
   } catch (error) {
     if (error instanceof TeacherSubjectHandoverError) return res.status(error.status).json({ message: error.message });
-    console.error("CREATE TEACHER HANDOVER ERROR:", error);
+    (void ["CREATE TEACHER HANDOVER ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to create teacher handover" });
   }
 });
@@ -46,7 +46,7 @@ router.post("/teacher-subject-handovers/:id/revoke", async (req, res) => {
     return res.json(await revokeTeacherSubjectHandover(prisma, id, req.user!.id));
   } catch (error) {
     if (error instanceof TeacherSubjectHandoverError) return res.status(error.status).json({ message: error.message });
-    console.error("REVOKE TEACHER HANDOVER ERROR:", error);
+    (void ["REVOKE TEACHER HANDOVER ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to revoke teacher handover" });
   }
 });
@@ -55,7 +55,7 @@ router.get("/gradebook/classes", async (_req, res) => {
   try {
     return res.json(await listAdminGradebookClasses(prisma));
   } catch (error) {
-    console.error("ADMIN GRADEBOOK CLASSES ERROR:", error);
+    (void ["ADMIN GRADEBOOK CLASSES ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to load gradebook classes" });
   }
 });
@@ -68,7 +68,7 @@ router.get("/gradebook/classes/:classId/options", async (req, res) => {
     if (!options) return res.status(404).json({ message: "Active class not found" });
     return res.json(options);
   } catch (error) {
-    console.error("ADMIN GRADEBOOK OPTIONS ERROR:", error);
+    (void ["ADMIN GRADEBOOK OPTIONS ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to load gradebook options" });
   }
 });
@@ -83,7 +83,7 @@ router.get("/gradebook/teacher-subjects/:teacherSubjectId", async (req, res) => 
     if (!gradebook) return res.status(404).json({ message: "Gradebook selection not found" });
     return res.json(gradebook);
   } catch (error) {
-    console.error("ADMIN GRADEBOOK ERROR:", error);
+    (void ["ADMIN GRADEBOOK ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to load gradebook" });
   }
 });
@@ -111,7 +111,7 @@ router.get("/gradebook/contribution-scopes/status", async (req, res) => {
   try {
     return res.json(await getContributionReview(prisma, classId, subjectId, termId));
   } catch (error) {
-    console.error("GRADE CONTRIBUTION REVIEW STATUS ERROR:", error);
+    (void ["GRADE CONTRIBUTION REVIEW STATUS ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to load assignment inclusion review" });
   }
 });
@@ -120,7 +120,7 @@ router.get("/gradebook/report-printing-approval", async (_req, res) => {
   try {
     return res.json(await getReportPrintingApprovalOverview(prisma));
   } catch (error) {
-    console.error("REPORT PRINTING APPROVAL OVERVIEW ERROR:", error);
+    (void ["REPORT PRINTING APPROVAL OVERVIEW ERROR:",error], console.error("School operation event: admin.gradebook.routes.ts"));
     return res.status(500).json({ message: "Failed to load report printing approval" });
   }
 });

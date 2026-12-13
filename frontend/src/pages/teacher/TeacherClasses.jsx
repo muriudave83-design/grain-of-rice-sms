@@ -22,7 +22,7 @@ export default function TeacherClasses() {
       setTeachingGroups(groupResult.status === "fulfilled" ? groupResult.value.data || [] : []);
       if (subjectResult.status === "rejected") throw subjectResult.reason;
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TeacherClasses.jsx"));
       setSubjects([]);
     }
   };

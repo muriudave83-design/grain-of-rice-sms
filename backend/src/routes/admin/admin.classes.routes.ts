@@ -39,7 +39,7 @@ router.post(
 
       return res.status(201).json(schoolClass);
     } catch (error) {
-      console.error("Create class failed:", error);
+      (void ["Create class failed:",error], console.error("School operation event: admin.classes.routes.ts"));
 
       return res.status(500).json({
         message: "Failed to create class",
@@ -87,7 +87,7 @@ router.get(
 
       return res.json(formatted);
     } catch (error) {
-      console.error("Fetch classes failed:", error);
+      (void ["Fetch classes failed:",error], console.error("School operation event: admin.classes.routes.ts"));
 
       return res.status(500).json({
         message: "Failed to fetch classes",
@@ -137,7 +137,7 @@ router.put(
 
       return res.json(updated);
     } catch (error) {
-      console.error("Update class failed:", error);
+      (void ["Update class failed:",error], console.error("School operation event: admin.classes.routes.ts"));
 
       return res.status(500).json({
         message: "Failed to update class",
@@ -186,7 +186,7 @@ router.get(
 
       return res.json(students);
     } catch (error) {
-      console.error("Fetch class students failed:", error);
+      (void ["Fetch class students failed:",error], console.error("School operation event: admin.classes.routes.ts"));
 
       return res.status(500).json({
         message: "Failed to fetch students",
@@ -224,7 +224,7 @@ router.delete(
       const preview = await deleteClassWithData(prisma, classId, req.body?.confirmation);
       return res.json({ message: "Class data permanently deleted", preview });
     } catch (error: any) {
-      console.error("DELETE CLASS ERROR:", error);
+      (void ["DELETE CLASS ERROR:",error], console.error("School operation event: admin.classes.routes.ts"));
       return res.status(error?.status || 500).json({
         message: error?.message || "Failed to delete class",
         ...(error?.preview ? { preview: error.preview } : {}),
@@ -271,7 +271,7 @@ router.patch(
         message: "Class archived successfully",
       });
     } catch (error) {
-      console.error("Failed to archive class", error);
+      (void ["Failed to archive class",error], console.error("School operation event: admin.classes.routes.ts"));
 
       return res.status(500).json({
         message: "Failed to archive class",

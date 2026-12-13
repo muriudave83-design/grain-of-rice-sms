@@ -40,7 +40,7 @@ export default function AssessmentScores() {
 
         setScores(initialScores);
       } catch (err) {
-        console.error(err);
+        (void [err], console.error("School operation event: AssessmentScores.old.jsx"));
         setError("Failed to load assessment scores.");
       } finally {
         setLoading(false);
@@ -82,7 +82,7 @@ export default function AssessmentScores() {
 
       setSuccess(true);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: AssessmentScores.old.jsx"));
       setError("Failed to save scores.");
     } finally {
       setSaving(false);

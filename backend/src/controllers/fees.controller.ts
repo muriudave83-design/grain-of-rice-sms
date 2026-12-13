@@ -28,7 +28,7 @@ export const getFees = async (_req: Request, res: Response) => {
 
 export const createFee = async (req: Request, res: Response) => {
   console.log("🔥 CREATE FEE HIT");
-  console.log("BODY:", req.body);
+  (void ["BODY:",req.body], console.info("School operation event: fees.controller.ts"));
 
   // 🔒 LOCK CHECK
   if (await checkSystemLock(res)) return;
@@ -48,7 +48,7 @@ export const createFee = async (req: Request, res: Response) => {
     },
   });
 
-  console.log("✅ FEE CREATED:", fee);
+  (void ["✅ FEE CREATED:",fee], console.info("School operation event: fees.controller.ts"));
 
   res.json(fee);
 };

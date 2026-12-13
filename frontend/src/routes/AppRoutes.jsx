@@ -1,3 +1,8 @@
+import AcademicRollover from "../pages/admin/AcademicRollover";
+import AccountAccess from "../pages/AccountAccess";
+import StudentAccess from "../pages/admin/StudentAccess";
+import ReleaseResults from "../pages/teacher/ReleaseResults";
+import {StudentGrades,StudentPublishedCard} from "../pages/student/StudentPortal";
 import React from "react";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
 
@@ -172,6 +177,9 @@ function RoutedApp() {
 
   return (
     <Routes>
+<Route path="/account-access" element={<AccountAccess/>}/>
+<Route element={<ProtectedRoute allowedRoles={["ADMIN"]}/>}> <Route path="/dashboard/admin/academic-rollover" element={<AcademicRollover/>}/><Route path="/dashboard/admin/student-access" element={<StudentAccess/>}/> </Route>
+<Route element={<ProtectedRoute allowedRoles={["ADMIN","TEACHER"]}/>}> <Route path="/release-results" element={<ReleaseResults/>}/> </Route>
 
         <Route path="/teacher/gradebook" element={<div>TEST PAGE</div>} />
 
@@ -255,9 +263,9 @@ function RoutedApp() {
             element={<AdminClassSubjects />}
           />
 
-          <Route 
-            path="/dashboard/admin/attendance" 
-            element={<AttendancePage />} 
+          <Route
+            path="/dashboard/admin/attendance"
+            element={<AttendancePage />}
           />
 
           <Route
@@ -399,6 +407,8 @@ function RoutedApp() {
 
         <Route element={<ProtectedRoute allowedRoles={["STUDENT"]} />}>
           <Route element={<StudentLayout />}>
+<Route path="/student/grades" element={<StudentGrades/>}/>
+<Route path="/student/report-cards/:termId" element={<StudentPublishedCard/>}/>
 
             <Route
               path="/student"
@@ -439,7 +449,7 @@ function RoutedApp() {
           }
         >
           <Route path="/notifications" element={<Notifications />} />
-          
+
         </Route>
 
         {/* FALLBACK */}

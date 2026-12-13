@@ -17,7 +17,7 @@ export default function AdminStudentProfile() {
       const res = await apiClient.get(`/students/${id}`);
       setStudent(res.data);
     } catch (err) {
-      console.error("Failed to fetch student:", err);
+      (void ["Failed to fetch student:",err], console.error("School operation event: AdminStudentProfile.jsx"));
     }
   };
 
@@ -81,7 +81,7 @@ function FeesTab({ studentId }) {
 
       setFees(filtered);
     } catch (err) {
-      console.error("Failed to fetch fees:", err);
+      (void ["Failed to fetch fees:",err], console.error("School operation event: AdminStudentProfile.jsx"));
     }
   };
 
@@ -135,7 +135,7 @@ function DisciplineTab({ studentId }) {
       const res = await apiClient.get("/terms");
       setTerms(res.data);
     } catch (err) {
-      console.error("Failed to fetch terms:", err);
+      (void ["Failed to fetch terms:",err], console.error("School operation event: AdminStudentProfile.jsx"));
     }
   };
 
@@ -151,7 +151,7 @@ function DisciplineTab({ studentId }) {
 
       setRecords(filtered);
     } catch (err) {
-      console.error("Failed to fetch discipline:", err);
+      (void ["Failed to fetch discipline:",err], console.error("School operation event: AdminStudentProfile.jsx"));
     }
   };
 
@@ -221,7 +221,7 @@ function SponsorshipTab({ studentId }) {
 
       setData(filtered);
     } catch (err) {
-      console.error("Failed to fetch sponsorship:", err);
+      (void ["Failed to fetch sponsorship:",err], console.error("School operation event: AdminStudentProfile.jsx"));
     }
   };
 

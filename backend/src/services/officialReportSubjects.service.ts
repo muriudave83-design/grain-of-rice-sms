@@ -109,7 +109,7 @@ export async function loadExcludedCombinedLabelSubjectIds(
       },
     }),
     client.grade.findMany({
-      where: { student: { classId: input.classId } },
+      where: { term: { classId: input.classId } },
       select: { subjectId: true },
       distinct: ["subjectId"],
     }),

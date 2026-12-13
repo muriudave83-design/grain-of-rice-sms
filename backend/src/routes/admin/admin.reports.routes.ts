@@ -37,7 +37,7 @@ router.get("/reports/classes/:classId/terms/:termId", async (req, res) => {
     });
     return res.json({ class: schoolClass, term, reports });
   } catch (error) {
-    console.error("ADMIN CLASS REPORT ERROR:", error);
+    (void ["ADMIN CLASS REPORT ERROR:",error], console.error("School operation event: admin.reports.routes.ts"));
     return res.status(500).json({ message: "Failed to load class report cards" });
   }
 });

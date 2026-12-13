@@ -21,7 +21,7 @@ export default function TeacherAssessments() {
       const res = await api.get("/assessments/mine");
       setAssessments(res.data);
     } catch (err) {
-      console.error("Failed to load assessments", err);
+      (void ["Failed to load assessments",err], console.error("School operation event: index.jsx"));
       setError("Failed to load assessments.");
     } finally {
       setLoading(false);
@@ -35,7 +35,7 @@ export default function TeacherAssessments() {
       await api.delete(`/assessments/${a.id}`);
       fetchAssessments();
     } catch (err) {
-      console.error("Failed to delete assessment", err);
+      (void ["Failed to delete assessment",err], console.error("School operation event: index.jsx"));
       alert("Failed to delete assessment.");
     }
   }

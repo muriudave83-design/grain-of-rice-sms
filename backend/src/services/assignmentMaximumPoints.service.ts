@@ -61,7 +61,7 @@ export async function updateOwnedAssignmentMaximumPoints(client: any, input: {
     const [highest, scope, publishedGrade, protectedReportCard, transcript] = await Promise.all([
       tx.score.aggregate({ where: { assignmentId: assignment.id }, _max: { score: true } }),
       tx.gradeContributionScope.findUnique({ where: { classId_subjectId_termId: scopeKey } }),
-      tx.grade.findFirst({ where: { subjectId: scopeKey.subjectId, termId: scopeKey.termId, student: { classId: scopeKey.classId } }, select: { id: true } }),
+      tx.grade.findFirst({ where: { subjectId: scopeKey.subjectId, termId: scopeKey.termId, student: { grades: { some: { termId: scopeKey.termId, term: { classId: scopeKey.classId } } } } }, select: { id: true } }),
       tx.reportCard.findFirst({ where: { classId: scopeKey.classId, termId: scopeKey.termId, status: { in: ["GENERATED", "PUBLISHED"] } }, select: { id: true, status: true } }),
       tx.transcript.findFirst({ where: { classId: scopeKey.classId, termId: scopeKey.termId }, select: { id: true } }),
     ]);

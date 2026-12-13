@@ -1,3 +1,4 @@
+import {historicalTeacherAllowed} from "./historicalEnrollment.service";
 import { Prisma } from "@prisma/client";
 
 export class TeacherSubjectHandoverError extends Error {
@@ -118,7 +119,7 @@ export async function accessibleTeacherSubjectIds(client: any, input: {
   replacementTeacherSubjectId: number; teacherId: number; termId: number;
 }) {
   const replacement = await client.teacherSubject.findFirst({ where: {
-    id: input.replacementTeacherSubjectId, teacherId: input.teacherId, isActive: true,
+    id: input.replacementTeacherSubjectId, teacherId: input.teacherId,
     class: { isArchived: false },
   }});
   if (!replacement) throw new TeacherSubjectHandoverError(404, "Teacher assignment not found");

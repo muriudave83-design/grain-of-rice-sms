@@ -17,7 +17,7 @@ export const listClassSubjects = async (_req: Request, res: Response) => {
 
     res.json(data);
   } catch (err) {
-    console.error("Failed to list class-subjects:", err);
+    (void ["Failed to list class-subjects:",err], console.error("School operation event: classSubject.controller.ts"));
     res.status(500).json({ message: "Failed to fetch assignments" });
   }
 };
@@ -55,7 +55,7 @@ export const createClassSubject = async (req: Request, res: Response) => {
 
     res.status(201).json(record);
   } catch (err) {
-    console.error("Failed to assign subject to class:", err);
+    (void ["Failed to assign subject to class:",err], console.error("School operation event: classSubject.controller.ts"));
     res.status(500).json({ message: "Failed to assign subject" });
   }
 };

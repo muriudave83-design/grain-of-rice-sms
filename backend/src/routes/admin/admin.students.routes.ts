@@ -1,5 +1,7 @@
+import {randomBytes} from "node:crypto";
+import {issueAccountAccess,safeUserSelect} from "../../services/accountAccess.service";
 import { Router } from "express";
-console.log("🔥 ADMIN.STUDENTS.ROUTES FILE LOADED");
+
 
 import { prisma } from "../../prisma/client";
 import bcrypt from "bcryptjs";
@@ -45,7 +47,7 @@ router.get("/students", async (req, res) => {
             parent: true,
           },
         },
-        user: true,
+        user: {select:safeUserSelect},
       },
       orderBy: { id: "asc" },
     });
@@ -57,7 +59,7 @@ router.get("/students", async (req, res) => {
 
     res.json(result);
   } catch (err) {
-    console.error("Failed to fetch students:", err);
+
     res.status(500).json({ message: "Failed to fetch students" });
   }
 });
@@ -82,7 +84,7 @@ router.get("/students/:id", async (req, res) => {
             parent: true,
           },
         },
-        user: true,
+        user: {select:safeUserSelect},
       },
     });
 
@@ -100,7 +102,7 @@ router.get("/students/:id", async (req, res) => {
 
     res.json(result);
   } catch (err) {
-    console.error("Fetch single student error:", err);
+
     res.status(500).json({ message: "Server error" });
   }
 });
@@ -137,7 +139,7 @@ router.get("/archived/students", async (req, res) => {
 
     res.json({ records: result, total, page, pageSize, totalPages: Math.ceil(total / pageSize) });
   } catch (err) {
-    console.error("Failed to fetch archived students:", err);
+
     res.status(500).json({ message: "Failed to fetch archived students" });
   }
 });
@@ -196,7 +198,7 @@ router.get("/archived/students/:id/terms", async (req, res) => {
  * POST /api/admin/students
  */
 router.post("/students", async (req, res) => {
-  console.log("🔥 ADMIN STUDENTS ROUTE HIT");
+
 
   try {
     let { firstName, lastName, admissionNo, classId, parentId } = req.body;
@@ -250,8 +252,8 @@ router.post("/students", async (req, res) => {
       });
     }
 
-    const defaultPassword = "student123";
-    const hashedPassword = await bcrypt.hash(defaultPassword, 10);
+    const bootstrapPassword = randomBytes(32).toString("base64url");
+    const hashedPassword = await bcrypt.hash(bootstrapPassword, 10);
 
     const student = await prisma.$transaction(async (tx) => {
       const user = await tx.user.create({
@@ -291,12 +293,12 @@ router.post("/students", async (req, res) => {
       student,
       login: {
         email,
-        password: defaultPassword,
+        ...await issueAccountAccess(prisma,student.userId!,"ACTIVATE",req.user!.id),
       },
     });
 
   } catch (err: any) {
-    console.error("Create student error:", err);
+
 
     if (err.code === "P2002") {
       return res.status(409).json({
@@ -356,7 +358,7 @@ router.put("/students/:id", async (req, res) => {
 
     res.json(updated);
   } catch (err) {
-    console.error("Update student error:", err);
+
     res.status(500).json({ message: "Failed to update student" });
   }
 });
@@ -370,7 +372,7 @@ router.delete("/students/:id", async (req, res) => {
 
     res.json({ message: "Student archived successfully" });
   } catch (err) {
-    console.error("Archive failed:", err);
+
     res.status((err as any).status || 500).json({ error: (err as Error).message || "Failed to archive student" });
   }
 });
@@ -385,7 +387,7 @@ router.put("/students/:id/restore", async (req, res) => {
 
     res.json({ message: "Student restored" });
   } catch (err) {
-    console.error("Restore failed:", err);
+
     res.status((err as any).status || 500).json({ error: (err as Error).message || "Restore failed" });
   }
 });
@@ -449,7 +451,7 @@ router.delete("/teachers/:id", async (req, res) => {
 
     res.json({ message: "Teacher archived" });
   } catch (error) {
-    console.error(error);
+
     res.status(500).json({ message: "Failed to archive teacher" });
   }
 });
@@ -458,6 +460,7 @@ router.delete("/teachers/:id", async (req, res) => {
 router.get("/archived/teachers", async (req, res) => {
   try {
     const teachers = await prisma.user.findMany({
+      select:safeUserSelect,
       where: {
         role: "TEACHER",
         isArchived: true,
@@ -510,6 +513,7 @@ router.delete("/parents/:id", async (req, res) => {
 router.get("/archived/parents", async (req, res) => {
   try {
     const parents = await prisma.user.findMany({
+      select:safeUserSelect,
       where: {
         role: "PARENT",
         isArchived: true,

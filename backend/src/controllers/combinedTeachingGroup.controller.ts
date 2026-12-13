@@ -20,7 +20,7 @@ import {
 
 function handle(error: unknown, res: Response) {
   if (error instanceof CombinedTeachingGroupError) return res.status(error.status).json({ message: error.message, details: error.details });
-  console.error("COMBINED TEACHING GROUP ERROR:", error);
+  (void ["COMBINED TEACHING GROUP ERROR:",error], console.error("School operation event: combinedTeachingGroup.controller.ts"));
   return res.status(500).json({ message: "Combined teaching group operation failed" });
 }
 

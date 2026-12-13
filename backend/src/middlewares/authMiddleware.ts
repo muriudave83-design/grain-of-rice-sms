@@ -1,3 +1,4 @@
+import {jwtSecret} from "../utils/jwtConfiguration";
 import { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import { Role } from "@prisma/client";
@@ -7,6 +8,8 @@ interface JwtPayload {
   id: number;
   email: string;
   role: Role;
+  authVersion?: number;
+  purpose?: string;
 }
 
 export async function authenticate(
@@ -16,7 +19,7 @@ export async function authenticate(
 ) {
   const tokenFromCookie = req.cookies?.access_token;
   const tokenFromHeader = req.headers.authorization?.split(" ")[1];
-  const token = tokenFromCookie || tokenFromHeader;
+  const token = tokenFromHeader || tokenFromCookie;
 
   // ✅ STRICT: No token → reject
   if (!token) {
@@ -27,9 +30,10 @@ export async function authenticate(
   }
 
   try {
-    const secret = process.env.JWT_SECRET || "dev_secret";
+    const secret = jwtSecret();
     const decoded = jwt.verify(token, secret) as JwtPayload;
 
+    if(decoded.purpose)return res.status(401).json({message:"Sign in required"});
     const user = await prisma.user.findUnique({
       where: { id: decoded.id },
     });
@@ -42,6 +46,8 @@ export async function authenticate(
       });
     }
 
+    if(user.authVersion !== (decoded.authVersion??0))return res.status(401).json({message:"Session expired. Sign in again."});
+    if(user.mustChangePassword)return res.status(403).json({message:"Change your password before continuing."});
     if (user.isActive === false || user.isArchived === true) {
       return res.status(403).json({
         message: "Account is deactivated.",

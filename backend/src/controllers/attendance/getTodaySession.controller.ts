@@ -28,7 +28,7 @@ export const getTodaySession = async (req: Request, res: Response) => {
 
     return res.status(200).json(session);
   } catch (error) {
-    console.error("Get today session error:", error);
+    (void ["Get today session error:",error], console.error("School operation event: getTodaySession.controller.ts"));
     return res.status(500).json({ message: "Server error" });
   }
 };

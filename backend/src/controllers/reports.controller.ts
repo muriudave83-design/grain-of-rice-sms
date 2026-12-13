@@ -1,3 +1,6 @@
+import {historicalScope,historicalTeacherAllowed} from "../services/historicalEnrollment.service";
+import {publishedCards} from "../services/studentPortal.service";
+import {presentOfficialReportCardSnapshot} from "../services/reportCardSnapshotPresentation.service";
 import { Request, Response } from "express";
 import { prisma } from "../prisma/client";
 import {
@@ -31,7 +34,7 @@ export const saveReportComment = async (req: Request, res: Response) => {
       return res.status(err.status).json({ message: err.message, current: err.current });
     }
     if (isTransientCommentSaveError(err)) return res.status(503).json({ message: "Comment save temporarily unavailable; your draft is safe. Retry shortly.", retryable: true });
-    console.error("Save comment error:", err);
+    (void ["Save comment error:",err], console.error("School operation event: reports.controller.ts"));
     return res.status(500).json({ message: "Something went wrong" });
   }
 };
@@ -43,17 +46,20 @@ export const getStudentReport = async (req: Request, res: Response) => {
   try {
     const student = await prisma.student.findUnique({ where: { id: studentId }, include: { class: true } });
     if (!student) return res.status(404).json({ message: "Student not found" });
-    if (student.classId === null || !student.class) return res.status(409).json({ message: "Student has no current class" });
-    const classId = student.classId;
+    const requestedTerm=Number(req.query.termId);
+    const historicalTerm=requestedTerm?await prisma.term.findUnique({where:{id:requestedTerm},include:{class:true}}):null;
+    if(requestedTerm&&!historicalTerm)return res.status(404).json({message:"Term not found"});
+    if(historicalTerm&&!await prisma.student.findFirst({where:{id:student.id,...await historicalScope(prisma,historicalTerm.classId,historicalTerm.id)},select:{id:true}}))return res.status(404).json({message:"No evidenced enrollment or records for this term"});
+    const classId=historicalTerm?.classId??student.classId;
     const user = (req as any).user;
 
     if (user.role === "STUDENT" && student.userId !== user.id) return res.status(403).json({ message: "Not allowed to view this student" });
     if (user.role === "TEACHER") {
       const assigned = await prisma.teacherSubject.findFirst({
-        where: { teacherId: user.id, classId, isActive: true },
+        where: { teacherId: user.id, classId:classId??-1, isActive: true },
         select: { id: true },
       });
-      if (!assigned) return res.status(403).json({ message: "Not assigned to this class" });
+      if (!assigned && !(historicalTerm&&await historicalTeacherAllowed(prisma,user.id,historicalTerm.classId,historicalTerm.id))) return res.status(403).json({ message: "Not assigned to this class" });
     }
     if (user.role === "PARENT") {
       const linked = await prisma.parentStudent.findFirst({
@@ -63,8 +69,14 @@ export const getStudentReport = async (req: Request, res: Response) => {
       if (!linked) return res.status(403).json({ message: "Not linked to this student" });
     }
 
+    if(user.role === "STUDENT" || user.role === "PARENT") {
+      const cards=await publishedCards(prisma,student.id,Number(req.query.termId)||undefined);
+      if(!cards.length)return res.status(404).json({message:"No published report card is available"});
+      return res.json(await presentOfficialReportCardSnapshot(prisma,cards[0]));
+    }
+    if(!classId)return res.status(409).json({message:"Select an evidenced historical term for this former student"});
     const terms = await prisma.term.findMany({
-      where: { classId },
+      where: { OR:[{classId},{reportCards:{some:{studentId:student.id}}},{grades:{some:{studentId:student.id}}},...(await prisma.studentClassEnrollment.findMany({where:{studentId:student.id,academicYear:{not:null},classId:{not:null}},select:{academicYear:true,classId:true}})).map(e=>({academicYear:e.academicYear!,classId:e.classId!}))] },
       orderBy: [{ academicYear: "desc" }, { startDate: "desc" }, { id: "desc" }],
       select: { id: true, name: true, academicYear: true, startDate: true, endDate: true, isLocked: true },
     });
@@ -73,7 +85,7 @@ export const getStudentReport = async (req: Request, res: Response) => {
     const identity = {
       studentId: student.id,
       student: `${student.firstName} ${student.lastName}`.replace(/\s+/g, " ").trim(),
-      class: student.class.name,
+      class: historicalTerm?.class.name??student.class?.name??"Historical record",
       terms,
     };
 
@@ -86,7 +98,7 @@ export const getStudentReport = async (req: Request, res: Response) => {
       });
     }
     if (!Number.isInteger(termId) || !terms.some((term) => term.id === termId)) {
-      return res.status(400).json({ message: "termId must identify a term for the student's current class" });
+      return res.status(400).json({ message: "Select an evidenced historical term" });
     }
 
     const selectedTerm = terms.find((term) => term.id === termId)!;
@@ -120,7 +132,7 @@ export const getStudentReport = async (req: Request, res: Response) => {
       attendance: attendanceByStudent.get(student.id),
     });
   } catch (err) {
-    console.error("getStudentReport error:", err);
+    (void ["getStudentReport error:",err], console.error("School operation event: reports.controller.ts"));
     return res.status(500).json({ message: "Error generating report" });
   }
 };

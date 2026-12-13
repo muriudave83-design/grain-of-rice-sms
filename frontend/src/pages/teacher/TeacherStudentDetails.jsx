@@ -18,7 +18,7 @@ export default function TeacherStudentDetails() {
       const res = await apiClient.get(`/teacher/student/${id}/gradebook`);
       setData(res.data || []);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: TeacherStudentDetails.jsx"));
       setData([]);
     }
   };
@@ -31,7 +31,7 @@ export default function TeacherStudentDetails() {
         score: item.score,
       });
     } catch (err) {
-      console.error("Update failed:", err);
+      (void ["Update failed:",err], console.error("School operation event: TeacherStudentDetails.jsx"));
     }
   };
 

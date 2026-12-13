@@ -1,3 +1,6 @@
+import {historicalStudentWhere,historicalTeacherAllowed,resolveHistoricalTerm} from "../services/historicalEnrollment.service";
+import {safeUserSelect} from "../services/accountAccess.service";
+import {studentOverview,studentCard} from "../services/studentPortal.service";
 import { Router } from "express";
 import { prisma } from "../prisma/client";
 import { authenticate } from "../middlewares/authMiddleware";
@@ -27,7 +30,7 @@ router.get(
   requireRole([Role.TEACHER]),
   async (req, res) => {
     console.log("🔥 NEW REPORT LOGIC RUNNING");
-    console.log("PARAMS:", req.params);
+    (void ["PARAMS:",req.params], console.info("School operation event: reportCardReadRoutes.ts"));
 
     try {
       const classId = Number(req.params.classId);
@@ -48,33 +51,18 @@ router.get(
         });
       }
 
-      const assigned = await prisma.teacherSubject.findFirst({
-        where: { teacherId: req.user!.id, classId, isActive: true },
-        select: { id: true },
-      });
-      if (!assigned) {
-        return res.status(403).json({ message: "Not assigned to this class" });
-      }
-
-      const term = await prisma.term.findFirst({
-        where: /^\d+$/.test(termName)
-          ? { id: Number(termName), classId }
-          : { classId, name: { equals: termName.replace(/^term\s*/i, "Term ").trim(), mode: "insensitive" } },
-      });
-
+      const term=await resolveHistoricalTerm(prisma,classId,termName,typeof req.query.academicYear==="string"?req.query.academicYear:undefined);
       if (!term) {
         return res.status(404).json({
           message: "Term not found",
         });
       }
 
+      if(!await historicalTeacherAllowed(prisma,req.user!.id,classId,term.id))return res.status(403).json({message:"Not authorized for this historical class/term"});
       const students = await prisma.student.findMany({
-        where: {
-          classId,
-          isArchived: false,
-        },
+        where: historicalStudentWhere(classId,term),
         include: {
-          user: true,
+          user: {select:safeUserSelect},
         },
       });
 
@@ -134,8 +122,9 @@ router.get(
 
       return res.json(report);
 
-    } catch (err) {
-      console.error("🔥 REPORT CARD ERROR:", err);
+    } catch (err: any) {
+      if(err.status)return res.status(err.status).json({message:err.message});
+      (void ["🔥 REPORT CARD ERROR:",err], console.error("School operation event: reportCardReadRoutes.ts"));
 
       return res.status(500).json({
         message: "Failed to load report cards",
@@ -178,21 +167,17 @@ router.post(
         return res.status(403).json({ message: "Active teacher assignment required" });
       }
 
-      const term = await prisma.term.findFirst({
-        where: /^\d+$/.test(termParam)
-          ? { id: Number(termParam), classId }
-          : { classId, name: { equals: termParam.replace(/^term\s*/i, "Term ").trim(), mode: "insensitive" } },
-      });
-
+      const term=await resolveHistoricalTerm(prisma,classId,termParam,typeof req.query.academicYear==="string"?req.query.academicYear:undefined);
       if (!term) {
         return res.status(404).json({
           message: "Term not found",
         });
       }
 
+      if(term.isLocked||!term.isActive)return res.status(409).json({message:"Closed terms are read-only. Historical published records are preserved."});
       const publishedCount = await prisma.$transaction(async (tx) => {
         const students = await tx.student.findMany({
-          where: { classId, isArchived: false },
+          where: historicalStudentWhere(classId,term),
           select: { id: true },
         });
         const { resultsByStudent } = await loadAuthoritativeReportResults(tx, {
@@ -229,8 +214,9 @@ router.post(
         updated: publishedCount,
       });
 
-    } catch (err) {
-      console.error("❌ PUBLISH ERROR:", err);
+    } catch (err: any) {
+      if(err.status)return res.status(err.status).json({message:err.message});
+      (void ["❌ PUBLISH ERROR:",err], console.error("School operation event: reportCardReadRoutes.ts"));
 
       if ((err as Error).message.startsWith("REPORT_NOT_READY:")) {
         return res.status(422).json({
@@ -250,6 +236,11 @@ router.post(
  * STUDENT — VIEW OWN REPORT CARD
  * ============================================================
  */
+router.get("/me",authenticate,requireRole([Role.STUDENT]),async(req,res,next)=>{
+ if(req.query.termId)return next();
+ try{return res.json((await studentOverview(prisma,req.user!.id)).reportCards);}catch(e:any){return res.status(e.status??503).json({message:e.status?e.message:"Report cards are temporarily unavailable"});}
+});
+router.get("/me/:termId",authenticate,requireRole([Role.STUDENT]),async(req,res)=>{try{return res.json(await studentCard(prisma,req.user!.id,Number(req.params.termId)));}catch(e:any){return res.status(e.status??503).json({message:e.status?e.message:"Report card is temporarily unavailable"});}});
 router.get(
   "/me",
   authenticate,

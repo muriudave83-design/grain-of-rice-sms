@@ -13,7 +13,7 @@ router.post(
   requireRole([Role.ADMIN]),
   async (req, res) => {
     try {
-      console.log("CREATE PARENT BODY:", req.body);
+      (void ["CREATE PARENT BODY:",req.body], console.info("School operation event: parentRoutes.ts"));
 
       const { name, email, phone } = req.body;
 
@@ -33,7 +33,7 @@ router.post(
 
       res.status(201).json(parent);
     } catch (err: any) {
-      console.error("CREATE PARENT ERROR:", err);
+      (void ["CREATE PARENT ERROR:",err], console.error("School operation event: parentRoutes.ts"));
 
       res.status(500).json({
         message: err.message,

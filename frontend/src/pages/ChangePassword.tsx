@@ -14,12 +14,12 @@ export default function ChangePassword() {
   const [loading, setLoading] = useState(false);
 
   // ✅ GET TEMP USER ID (CRITICAL FIX)
-  const tempUserId = localStorage.getItem("tempUserId");
+  const tempUserId = sessionStorage.getItem("password-change-token") || localStorage.getItem("tempUserId");
 
   // ✅ ENSURE USER EXISTS (but allow temp flow)
   useEffect(() => {
     if (!user && !tempUserId) {
-      console.warn("⚠️ No user or tempUserId → redirecting to login");
+
       navigate("/login", { replace: true });
     }
   }, [user, tempUserId, navigate]);
@@ -28,7 +28,7 @@ export default function ChangePassword() {
     if (!newPassword) return { label: "", color: "" };
 
     let score = 0;
-    if (newPassword.length >= 8) score++;
+    if (newPassword.length >= 12) score++;
     if (/[A-Z]/.test(newPassword)) score++;
     if (/[0-9]/.test(newPassword)) score++;
     if (/[^A-Za-z0-9]/.test(newPassword)) score++;
@@ -54,24 +54,25 @@ export default function ChangePassword() {
     try {
       setLoading(true);
 
-      console.log("🚀 Sending change-password request");
+
 
       await apiClient.patch("/auth/change-password", {
-        userId: tempUserId, // ✅ CRITICAL FIX
+        changeToken: sessionStorage.getItem("password-change-token"), // ✅ CRITICAL FIX
         currentPassword,
         newPassword,
       });
 
-      console.log("✅ Password updated successfully");
+
             // 🔐 CLEAR ALL AUTH STATE
       localStorage.removeItem("token");
       localStorage.removeItem("user");
       localStorage.removeItem("tempUserId");
+      sessionStorage.removeItem("password-change-token");
 
       navigate("/login", { replace: true });
 
     } catch (err: any) {
-      console.error("❌ Change password error:", err);
+
 
       setError(
         err.response?.data?.message || "Password change failed."
@@ -139,7 +140,7 @@ export default function ChangePassword() {
           </div>
 
           <div style={{ marginBottom: "10px" }}>
-            <label>New Password</label>
+            <label>New Password (at least 12 characters)</label>
             <input
               type="password"
               value={newPassword}
@@ -163,7 +164,7 @@ export default function ChangePassword() {
           )}
 
           <div style={{ marginBottom: "20px" }}>
-            <label>Confirm New Password</label>
+            <label>Confirm New Password (at least 12 characters)</label>
             <input
               type="password"
               value={confirmPassword}

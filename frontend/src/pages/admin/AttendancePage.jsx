@@ -25,10 +25,10 @@ export default function AttendancePage() {
         setSummary(summaryRes.data);
         setClasses(classRes.data);
 
-        console.log("SUMMARY:", summaryRes.data);
-        console.log("CLASSES:", classRes.data);
+        (void ["SUMMARY:",summaryRes.data], console.info("School operation event: AttendancePage.jsx"));
+        (void ["CLASSES:",classRes.data], console.info("School operation event: AttendancePage.jsx"));
       } catch (err) {
-        console.error("Failed to fetch attendance data:", err);
+        (void ["Failed to fetch attendance data:",err], console.error("School operation event: AttendancePage.jsx"));
       }
     };
 

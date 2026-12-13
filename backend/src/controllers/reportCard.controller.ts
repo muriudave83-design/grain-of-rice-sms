@@ -125,7 +125,7 @@ export const getParentReportCards = async (
 
     return res.json(reportCards);
   } catch (err) {
-    console.error("getParentReportCards error:", err);
+    (void ["getParentReportCards error:",err], console.error("School operation event: reportCard.controller.ts"));
     return res.status(500).json({
       message: "Failed to fetch parent report cards",
     });

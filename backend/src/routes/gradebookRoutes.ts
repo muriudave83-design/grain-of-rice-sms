@@ -86,7 +86,7 @@ router.post(
 
       return res.json(saved);
     } catch (err) {
-      console.error("Failed to save score:", err);
+      (void ["Failed to save score:",err], console.error("School operation event: gradebookRoutes.ts"));
       return res.status(500).json({
         message: "Failed to save score",
       });

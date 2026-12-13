@@ -32,7 +32,7 @@ export default function CreateHomework() {
         setAssignments(assignRes.data);
         setTerms(termRes.data);
       } catch (err) {
-        console.error("Failed to load dropdown data", err);
+        (void ["Failed to load dropdown data",err], console.error("School operation event: CreateHomework.jsx"));
       } finally {
         setLoadingData(false);
       }
@@ -82,7 +82,7 @@ export default function CreateHomework() {
       alert("Homework created successfully");
       navigate("/teacher/assessments");
     } catch (err) {
-      console.error("Create homework error:", err);
+      (void ["Create homework error:",err], console.error("School operation event: CreateHomework.jsx"));
       alert("Error creating homework");
     } finally {
       setLoading(false);

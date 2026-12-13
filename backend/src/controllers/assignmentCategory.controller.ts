@@ -12,7 +12,7 @@ export const listAssignmentCategories = async (
 
     res.json(categories);
   } catch (err) {
-    console.error("Failed to fetch assignment categories:", err);
+    (void ["Failed to fetch assignment categories:",err], console.error("School operation event: assignmentCategory.controller.ts"));
     res.status(500).json({ message: "Failed to fetch categories" });
   }
 };
@@ -34,7 +34,7 @@ export const createAssignmentCategory = async (
 
     res.status(201).json(category);
   } catch (err) {
-    console.error("Failed to create assignment category:", err);
+    (void ["Failed to create assignment category:",err], console.error("School operation event: assignmentCategory.controller.ts"));
     res.status(500).json({ message: "Failed to create category" });
   }
 };
@@ -57,7 +57,7 @@ export const updateAssignmentCategory = async (
 
     res.json(updated);
   } catch (err) {
-    console.error("Failed to update category:", err);
+    (void ["Failed to update category:",err], console.error("School operation event: assignmentCategory.controller.ts"));
     res.status(500).json({ message: "Failed to update category" });
   }
 };

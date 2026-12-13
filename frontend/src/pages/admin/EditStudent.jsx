@@ -53,7 +53,7 @@ export default function EditStudent() {
         }
 
       } catch (err) {
-        console.error("Failed to load data", err);
+        (void ["Failed to load data",err], console.error("School operation event: EditStudent.jsx"));
         alert("Failed to load student");
       } finally {
         setLoading(false);
@@ -86,8 +86,8 @@ export default function EditStudent() {
         (id) => !selectedParents.includes(id)
       );
 
-      console.log("TO ADD:", toAdd);
-      console.log("TO REMOVE:", toRemove);
+      (void ["TO ADD:",toAdd], console.info("School operation event: EditStudent.jsx"));
+      (void ["TO REMOVE:",toRemove], console.info("School operation event: EditStudent.jsx"));
 
       // ✅ LINK NEW
       for (const parentId of toAdd) {
@@ -97,7 +97,7 @@ export default function EditStudent() {
             parentId,
           });
         } catch (err) {
-          console.warn("Link skipped:", parentId);
+          (void ["Link skipped:",parentId], console.warn("School operation event: EditStudent.jsx"));
         }
       }
 
@@ -111,7 +111,7 @@ export default function EditStudent() {
             },
           });
         } catch (err) {
-          console.warn("Unlink failed:", parentId);
+          (void ["Unlink failed:",parentId], console.warn("School operation event: EditStudent.jsx"));
         }
       }
 
@@ -119,7 +119,7 @@ export default function EditStudent() {
       navigate("/dashboard/admin/students");
 
     } catch (err) {
-      console.error("Update failed", err);
+      (void ["Update failed",err], console.error("School operation event: EditStudent.jsx"));
       alert("Failed to update student");
     } finally {
       setSaving(false);

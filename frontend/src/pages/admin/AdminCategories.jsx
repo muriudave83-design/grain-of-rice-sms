@@ -10,7 +10,7 @@ export default function AdminCategories() {
       const res = await apiClient.get("/assignment-categories");
       setCategories(res.data);
     } catch (err) {
-      console.error("Failed to fetch categories", err);
+      (void ["Failed to fetch categories",err], console.error("School operation event: AdminCategories.jsx"));
     }
   };
 
@@ -27,7 +27,7 @@ export default function AdminCategories() {
       setName("");
       fetchCategories();
     } catch (err) {
-      console.error("Failed to create category", err);
+      (void ["Failed to create category",err], console.error("School operation event: AdminCategories.jsx"));
     }
   };
 
@@ -45,7 +45,7 @@ export default function AdminCategories() {
         weight: Number(weight),
       });
     } catch (err) {
-      console.error("Failed to update weight", err);
+      (void ["Failed to update weight",err], console.error("School operation event: AdminCategories.jsx"));
     }
   };
 
@@ -59,7 +59,7 @@ export default function AdminCategories() {
       // update UI instantly
       setCategories((prev) => prev.filter((c) => c.id !== id));
     } catch (err) {
-       console.error("Failed to delete category", err);
+       (void ["Failed to delete category",err], console.error("School operation event: AdminCategories.jsx"));
        alert(err.response?.data?.message || "Delete failed");
     }
   };

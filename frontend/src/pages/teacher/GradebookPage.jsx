@@ -12,12 +12,12 @@ export default function GradebookPage() {
 
   const fetchGradebooks = async () => {
     try {
-      const res = await apiClient.get("/teacher/subjects"); 
+      const res = await apiClient.get("/teacher/subjects");
       // 👆 this should already exist (TeacherSubject endpoint)
 
       setGradebooks(res.data);
     } catch (err) {
-      console.error("Failed to fetch gradebooks", err);
+      (void ["Failed to fetch gradebooks",err], console.error("School operation event: GradebookPage.jsx"));
     }
   };
 

@@ -46,7 +46,7 @@ export async function createParent(req: Request, res: Response) {
 
     res.json(parent);
   } catch (error) {
-    console.error("CREATE PARENT ERROR:", error);
+    (void ["CREATE PARENT ERROR:",error], console.error("School operation event: admin.parents.controller.ts"));
     res.status(500).json({ error: "Failed to create parent" });
   }
 }
@@ -71,7 +71,7 @@ export async function getParents(req: Request, res: Response) {
 
     res.json(formatted);
   } catch (error) {
-    console.error("GET PARENTS ERROR:", error);
+    (void ["GET PARENTS ERROR:",error], console.error("School operation event: admin.parents.controller.ts"));
     res.status(500).json({ error: "Failed to fetch parents" });
   }
 }
@@ -109,7 +109,7 @@ export async function getParentById(req: Request, res: Response) {
 
     res.json(formatted);
   } catch (error) {
-    console.error("GET PARENT ERROR:", error);
+    (void ["GET PARENT ERROR:",error], console.error("School operation event: admin.parents.controller.ts"));
     res.status(500).json({ error: "Failed to fetch parent" });
   }
 }
@@ -148,7 +148,7 @@ export async function updateParent(req: Request, res: Response) {
 
     res.json(parent);
   } catch (error) {
-    console.error("UPDATE PARENT ERROR:", error);
+    (void ["UPDATE PARENT ERROR:",error], console.error("School operation event: admin.parents.controller.ts"));
     res.status(500).json({ error: "Failed to update parent" });
   }
 }
@@ -168,7 +168,7 @@ export async function deleteParent(req: Request, res: Response) {
 
     res.json({ message: "Parent deleted" });
   } catch (error) {
-    console.error("DELETE PARENT ERROR:", error);
+    (void ["DELETE PARENT ERROR:",error], console.error("School operation event: admin.parents.controller.ts"));
     res.status(500).json({ error: "Failed to delete parent" });
   }
 }

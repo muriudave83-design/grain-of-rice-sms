@@ -13,10 +13,10 @@ const ParentsPage = () => {
   const fetchParents = async () => {
     try {
       const res = await apiClient.get("/admin/parents");
-      console.log("PARENTS RESPONSE:", res.data);
+      (void ["PARENTS RESPONSE:",res.data], console.info("School operation event: ParentsPage.jsx"));
       setParents(res.data);
     } catch (error) {
-      console.error("FETCH PARENTS ERROR:", error);
+      (void ["FETCH PARENTS ERROR:",error], console.error("School operation event: ParentsPage.jsx"));
     } finally {
       setLoading(false);
     }
@@ -46,7 +46,7 @@ const ParentsPage = () => {
         )
       );
     } catch (error) {
-      console.error("UNLINK ERROR:", error);
+      (void ["UNLINK ERROR:",error], console.error("School operation event: ParentsPage.jsx"));
     }
   };
 

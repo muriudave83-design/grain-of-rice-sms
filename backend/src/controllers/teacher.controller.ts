@@ -1,3 +1,4 @@
+import {historicalScope, historicalTeacherAllowed} from "../services/historicalEnrollment.service";
 import { Request, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma/client";
@@ -55,7 +56,7 @@ export const getTeacherClasses = async (req: Request, res: Response) => {
     const teacherId = (req as any).user.id;
 
     const teacherSubjects = await prisma.teacherSubject.findMany({
-      where: { teacherId, isActive: true, class: { isArchived: false } },
+      where: { teacherId, OR:[{isActive:true},{assignments:{some:{term:{isLocked:true}}}},{academicTeachingAssignments:{some:{}}}], class: { isArchived: false } },
       include: { class: true },
     });
 
@@ -69,7 +70,7 @@ export const getTeacherClasses = async (req: Request, res: Response) => {
 
     res.json(Array.from(classesMap.values()));
   } catch (error) {
-    console.error("GET TEACHER CLASSES ERROR:", error);
+    (void ["GET TEACHER CLASSES ERROR:",error], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Failed to fetch classes" });
   }
 };
@@ -79,7 +80,7 @@ export const getTeacherSubjects = async (req: Request, res: Response) => {
     const teacherId = (req as any).user.id;
 
     const subjects = await prisma.teacherSubject.findMany({
-      where: { teacherId, isActive: true, class: { isArchived: false } },
+      where: { teacherId, OR:[{isActive:true},{assignments:{some:{term:{isLocked:true}}}},{academicTeachingAssignments:{some:{}}}], class: { isArchived: false } },
       include: {
         class: true,
         subject: true,
@@ -89,7 +90,7 @@ export const getTeacherSubjects = async (req: Request, res: Response) => {
 
     res.json(subjects);
   } catch (error) {
-    console.error("GET TEACHER SUBJECTS ERROR:", error);
+    (void ["GET TEACHER SUBJECTS ERROR:",error], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Failed to fetch teacher subjects" });
   }
 };
@@ -100,7 +101,7 @@ export const getGradebook = async (req: Request, res: Response) => {
 
   try {
     const gradebook = await prisma.teacherSubject.findFirst({
-      where: { id: Number(id), teacherId: (req as any).user.id, isActive: true, class: { isArchived: false } },
+      where: { id: Number(id), teacherId: (req as any).user.id, ...(termId?{}:{isActive:true}), class: { isArchived: false } },
       include: {
         class: {
           include: { students: true },
@@ -113,12 +114,16 @@ export const getGradebook = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Not found" });
     }
 
+    if(termId){
+      if(!await historicalTeacherAllowed(prisma,req.user!.id,gradebook.classId,termId,gradebook.subjectId))return res.status(403).json({message:"Not authorized for this historical term"});
+      gradebook.class.students=await prisma.student.findMany({where:await historicalScope(prisma,gradebook.classId,termId)});
+    }
     const hasPublishedGrades = termId
       ? Boolean(await prisma.grade.findFirst({
           where: {
             subjectId: gradebook.subjectId,
             termId,
-            student: { classId: gradebook.classId },
+            student: { grades:{some:{termId:Number(termId),term:{classId:gradebook.classId}}} },
           },
           select: { id: true },
         }))
@@ -150,7 +155,7 @@ export const getGradebook = async (req: Request, res: Response) => {
 
   } catch (err) {
     if (err instanceof TeacherSubjectHandoverError) return res.status(err.status).json({ message: err.message });
-    console.error("GET GRADEBOOK ERROR:", err);
+    (void ["GET GRADEBOOK ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Error fetching gradebook" });
   }
 };
@@ -163,12 +168,12 @@ export const getClassStudents = async (req: Request, res: Response) => {
       where: { classId: Number(classId), teacherId: (req as any).user.id, isActive: true, class: { isArchived: false } },
       select: { id: true },
     });
-    if (!permitted) {
+    if (Number(req.query.termId)?!await historicalTeacherAllowed(prisma,req.user!.id,Number(classId),Number(req.query.termId)):!permitted) {
       return res.status(403).json({ message: "Not assigned to this class" });
     }
 
     const students = await prisma.student.findMany({
-      where: { classId: Number(classId), isArchived: false },
+      where: Number(req.query.termId)?await historicalScope(prisma,Number(classId),Number(req.query.termId)):{classId:Number(classId),isArchived:false,placementStatus:"ENROLLED"},
       select: {
         id: true,
         firstName: true,
@@ -178,7 +183,7 @@ export const getClassStudents = async (req: Request, res: Response) => {
 
     res.json(students);
   } catch (err) {
-    console.error("GET CLASS STUDENTS ERROR:", err);
+    (void ["GET CLASS STUDENTS ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Error fetching students" });
   }
 };
@@ -225,7 +230,7 @@ export const upsertScore = async (req: Request, res: Response) => {
     if (err instanceof TeacherSubjectHandoverError) return res.status(err.status).json({ message: err.message });
     if (err instanceof SavePreconditionError) return res.status(err.status).json({ message: err.message, current: err.current });
     if (err instanceof CombinedTeachingGroupError) return res.status(err.status).json({ message: err.message });
-    console.error("UPSERT SCORE ERROR:", err);
+    (void ["UPSERT SCORE ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Error saving score" });
   }
 };
@@ -303,7 +308,7 @@ export const createAssignment = async (req: Request, res: Response) => {
       where: {
         subjectId: teacherSubject.subjectId,
         termId: numericTermId,
-        student: { classId: teacherSubject.classId },
+        student: { grades:{some:{termId:numericTermId,term:{classId:teacherSubject.classId}}} },
       },
       select: { id: true },
     });
@@ -361,7 +366,7 @@ export const createAssignment = async (req: Request, res: Response) => {
 
     res.json(assignment);
   } catch (err) {
-    console.error("CREATE ASSIGNMENT ERROR:", err);
+    (void ["CREATE ASSIGNMENT ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Error creating assignment" });
   }
 };
@@ -412,7 +417,7 @@ export const deleteAssignment = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof TeacherSubjectHandoverError) return res.status(err.status).json({ message: err.message });
     if (err instanceof CombinedTeachingGroupError) return res.status(err.status).json({ message: err.message });
-    console.error("DELETE ASSIGNMENT ERROR:", err);
+    (void ["DELETE ASSIGNMENT ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Error deleting assignment" });
   }
 };
@@ -439,7 +444,7 @@ export const updateAssignment = async (req: Request, res: Response) => {
       where: {
         subjectId: assignment.teacherSubject.subjectId,
         termId: assignment.termId,
-        student: { classId: assignment.teacherSubject.classId },
+        student: { grades:{some:{termId:assignment.termId,term:{classId:assignment.teacherSubject.classId}}} },
       },
       select: { id: true },
     });
@@ -472,7 +477,7 @@ export const updateAssignment = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof TeacherSubjectHandoverError) return res.status(err.status).json({ message: err.message });
     if (err instanceof CombinedTeachingGroupError) return res.status(err.status).json({ message: err.message });
-    console.error("UPDATE ASSIGNMENT ERROR:", err);
+    (void ["UPDATE ASSIGNMENT ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Error updating assignment" });
   }
 };
@@ -496,7 +501,7 @@ export const updateAssignmentMaximumPoints = async (req: Request, res: Response)
     if ((err as any)?.code === "P2034") {
       return res.status(409).json({ message: "Assignment or scores changed concurrently; refresh and try again" });
     }
-    console.error("UPDATE ASSIGNMENT MAXIMUM POINTS ERROR:", err);
+    (void ["UPDATE ASSIGNMENT MAXIMUM POINTS ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     return res.status(500).json({ message: "Failed to update maximum points" });
   }
 };
@@ -527,7 +532,7 @@ export const reorderAssignments = async (req: Request, res: Response) => {
     for (const item of mutableAssignments) {
       const published = await prisma.grade.findFirst({ where: {
         termId: item.termId, subjectId: item.teacherSubject.subjectId,
-        student: { classId: item.teacherSubject.classId },
+        student: { grades:{some:{termId:item.termId,term:{classId:item.teacherSubject.classId}}} },
       }, select: { id: true } });
       if (published) return res.status(409).json({ error: "Published final-grade assignments cannot be reordered" });
     }
@@ -545,7 +550,7 @@ export const reorderAssignments = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof TeacherSubjectHandoverError) return res.status(err.status).json({ message: err.message });
     if (err instanceof CombinedTeachingGroupError) return res.status(err.status).json({ message: err.message });
-    console.error("REORDER ASSIGNMENTS ERROR:", err);
+    (void ["REORDER ASSIGNMENTS ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ error: "Failed to reorder" });
   }
 };
@@ -559,7 +564,7 @@ export const toggleAssignmentLock = async (req: Request, res: Response) => {
 
     res.json(assignment);
   } catch (err) {
-    console.error("Lock toggle failed:", err);
+    (void ["Lock toggle failed:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ error: "Failed to toggle lock" });
   }
 };
@@ -726,7 +731,7 @@ export const bulkUpdateScores = async (req: Request, res: Response) => {
     });
   } catch (err) {
     if (err instanceof CombinedTeachingGroupError) return res.status(err.status).json({ message: err.message });
-    console.error("Bulk update failed:", err);
+    (void ["Bulk update failed:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ error: "Bulk update failed" });
   }
 };
@@ -766,7 +771,7 @@ export const getReportData = async (req: Request, res: Response) => {
       }),
     ]);
 
-    if (!assigned) {
+    if (!await historicalTeacherAllowed(prisma,teacherId,classId,termId)) {
       return res.status(403).json({ error: "Not assigned to this class" });
     }
 
@@ -785,7 +790,7 @@ export const getReportData = async (req: Request, res: Response) => {
     res.json(result);
 
   } catch (err) {
-    console.error("REPORT ERROR FULL STACK:", err);
+    (void ["REPORT ERROR FULL STACK:",err], console.error("School operation event: teacher.controller.ts"));
 
     res.status(500).json({
       error: "Failed to generate report",
@@ -822,7 +827,7 @@ export const saveReportComment = async (req: Request, res: Response) => {
   } catch (err) {
     if (err instanceof SavePreconditionError) return res.status(err.status).json({ error: err.message, current: err.current });
     if (isTransientCommentSaveError(err)) return res.status(503).json({ error: "Comment save temporarily unavailable; your draft is safe. Retry shortly.", retryable: true });
-    console.error("Comment save failed:", err);
+    (void ["Comment save failed:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ error: "Failed to save comment" });
   }
 };
@@ -848,7 +853,7 @@ export const publishFinalGrades = async (req: Request, res: Response) => {
     if (err instanceof FinalGradePublicationError) {
       return res.status(err.status).json({ error: err.message, ...(err.details as object ?? {}) });
     }
-    console.error("PUBLISH FINAL GRADES ERROR:", err);
+    (void ["PUBLISH FINAL GRADES ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     return res.status(500).json({ error: "Failed to publish final grades" });
   }
 };
@@ -872,7 +877,7 @@ export const generateTranscripts = async (req: Request, res: Response) => {
         select: { id: true },
       }),
       prisma.student.findMany({
-        where: { classId, isArchived: false },
+        where: await historicalScope(prisma,classId,termId),
         select: { id: true },
       }),
       prisma.classSubject.findMany({
@@ -881,7 +886,7 @@ export const generateTranscripts = async (req: Request, res: Response) => {
       }),
     ]);
 
-    if (!assigned) {
+    if (!await historicalTeacherAllowed(prisma,teacherId,classId,termId)) {
       return res.status(403).json({ error: "Not assigned to this class" });
     }
     if (!term) {
@@ -960,7 +965,7 @@ export const generateTranscripts = async (req: Request, res: Response) => {
 
     res.json({ success: true, ...result });
   } catch (err) {
-    console.error("TRANSCRIPT ERROR:", err);
+    (void ["TRANSCRIPT ERROR:",err], console.error("School operation event: teacher.controller.ts"));
     res.status(500).json({ message: "Failed to generate transcripts" });
   }
 };

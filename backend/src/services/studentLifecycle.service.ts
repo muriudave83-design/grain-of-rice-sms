@@ -16,7 +16,7 @@ export async function archiveStudent(client: any, studentId: number, now = new D
     const current = await tx.studentClassEnrollment.findFirst({ where: { studentId, status: StudentClassEnrollmentStatus.CURRENT } });
     if (!current || current.classId !== student.classId) throw failure("Current enrollment is inconsistent", 409);
     await tx.studentClassEnrollment.update({ where: { id: current.id }, data: { status: StudentClassEnrollmentStatus.HISTORICAL, endedAt: now } });
-    if (student.userId) await tx.user.update({ where: { id: student.userId }, data: { isArchived: true, isActive: false } });
+    if (student.userId) await tx.user.update({ where: { id: student.userId }, data: { isArchived: true, isActive: false, authVersion:{increment:1} } });
     return tx.student.update({ where: { id: studentId }, data: { isArchived: true, archivedAt: now } });
   });
 }
@@ -41,7 +41,7 @@ export async function transferStudent(client: any, studentId: number, classId: n
     if (!current || current.classId !== student.classId) throw failure("Current enrollment is inconsistent", 409);
     if (student.classId === classId) return student;
     await tx.studentClassEnrollment.update({ where: { id: current.id }, data: { status: StudentClassEnrollmentStatus.HISTORICAL, endedAt: now } });
-    await tx.studentClassEnrollment.create({ data: { studentId, classId, classNameSnapshot: destination.name, startedAt: now, status: StudentClassEnrollmentStatus.CURRENT, source: "TRANSFER" } });
+    await tx.studentClassEnrollment.create({ data: { studentId, classId, classNameSnapshot: destination.name, academicYear:current.academicYear??null, startedAt: now, status: StudentClassEnrollmentStatus.CURRENT, source: "TRANSFER" } });
     return tx.student.update({ where: { id: studentId }, data: { classId } });
   });
 }

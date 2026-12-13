@@ -1,3 +1,4 @@
+import {historicalTeacherAllowed} from "../services/historicalEnrollment.service";
 import { Request, Response } from "express";
 import { generateReportCardPdf } from "../services/pdf/reportCardPdf.service";
 import { prisma } from "../prisma/client";
@@ -19,7 +20,7 @@ export async function getReportCardPdf(
   try {
     const reportCard = await prisma.reportCard.findUnique({
       where: { id: reportCardId },
-      select: { studentId: true, classId: true },
+      select: { studentId: true, classId: true, termId:true },
     });
     if (!reportCard) {
       return res.status(404).json({ message: "Report card not found" });
@@ -29,10 +30,7 @@ export async function getReportCardPdf(
     let allowed = user.role === Role.ADMIN;
 
     if (user.role === Role.TEACHER) {
-      allowed = Boolean(await prisma.teacherSubject.findFirst({
-        where: { teacherId: user.id, classId: reportCard.classId, isActive: true },
-        select: { id: true },
-      }));
+      allowed = await historicalTeacherAllowed(prisma,user.id,reportCard.classId,reportCard.termId);
     } else if (user.role === Role.STUDENT) {
       allowed = Boolean(await prisma.student.findFirst({
         where: { id: reportCard.studentId, userId: user.id },
@@ -71,7 +69,7 @@ export async function getReportCardPdf(
       return res.status(403).json({ message: error.message });
     }
 
-    console.error("PDF generation error:", error);
+    (void ["PDF generation error:",error], console.error("School operation event: reportCardPdf.controller.ts"));
     return res.status(500).json({ message: "Failed to generate report card PDF" });
   }
 }

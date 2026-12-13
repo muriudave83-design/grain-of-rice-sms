@@ -42,7 +42,7 @@ export const requireTeacherAssignment = async (
 
     next();
   } catch (error) {
-    console.error("Teacher assignment guard error:", error);
+    (void ["Teacher assignment guard error:",error], console.error("School operation event: teacherAssignmentGuard.ts"));
     res.status(500).json({ message: "Authorization check failed" });
   }
 };

@@ -9,7 +9,7 @@ export const createAssignment = async (classId: number, data: any) => {
 
     return res.data;
   } catch (err) {
-    console.error("Create assignment failed:", err);
+    (void ["Create assignment failed:",err], console.error("School operation event: assignmentApi.ts"));
     throw err;
   }
 };

@@ -48,7 +48,7 @@ export default function AdminStudents() {
       setClasses(classesRes.data || []);
       setParents(parentsRes.data || []);
     } catch (err) {
-      console.error("Failed to load students data", err);
+      (void ["Failed to load students data",err], console.error("School operation event: AdminStudents.jsx"));
       setError("Failed to load students");
     } finally {
       setLoading(false);
@@ -83,7 +83,7 @@ export default function AdminStudents() {
         [studentId]: res.data,
       }));
     } catch (err) {
-      console.error("Failed to save log", err);
+      (void ["Failed to save log",err], console.error("School operation event: AdminStudents.jsx"));
       alert("Failed to save log");
     }
   };
@@ -106,7 +106,7 @@ export default function AdminStudents() {
 
     alert("Health notes saved");
   } catch (err) {
-    console.error("Failed to save health notes", err);
+    (void ["Failed to save health notes",err], console.error("School operation event: AdminStudents.jsx"));
     alert("Failed to save");
   }
 };
@@ -122,7 +122,7 @@ export default function AdminStudents() {
 
       complete: async (results) => {
         try {
-          console.log("RAW PARSED:", results.data);
+          (void ["RAW PARSED:",results.data], console.info("School operation event: AdminStudents.jsx"));
 
           const cleaned = results.data
             .map((row) => {
@@ -139,17 +139,17 @@ export default function AdminStudents() {
             })
             .filter(Boolean);
 
-          console.log("CLEANED CSV:", cleaned);
+          (void ["CLEANED CSV:",cleaned], console.info("School operation event: AdminStudents.jsx"));
 
           const res = await apiClient.post("/students/bulk", cleaned);
 
-          console.log("IMPORT RESULT:", res.data);
+          (void ["IMPORT RESULT:",res.data], console.info("School operation event: AdminStudents.jsx"));
 
           alert(`Created: ${res.data.created}, Failed: ${res.data.failed}`);
 
           fetchData();
         } catch (err) {
-          console.error("IMPORT FAILED:", err);
+          (void ["IMPORT FAILED:",err], console.error("School operation event: AdminStudents.jsx"));
           alert("Import failed");
         }
       },
@@ -202,7 +202,7 @@ export default function AdminStudents() {
         [id]: res.data,
       }));
     } catch (err) {
-      console.error("Failed to load student details", err);
+      (void ["Failed to load student details",err], console.error("School operation event: AdminStudents.jsx"));
     }
   };
 
@@ -240,7 +240,7 @@ export default function AdminStudents() {
         prev.filter((s) => s.id !== student.id)
       );
     } catch (err) {
-      console.error("Failed to delete student", err);
+      (void ["Failed to delete student",err], console.error("School operation event: AdminStudents.jsx"));
       alert("Failed to delete student");
     }
   };
@@ -278,7 +278,7 @@ export default function AdminStudents() {
       setShowForm(false);
       fetchData();
     } catch (err) {
-      console.error("CREATE STUDENT ERROR:", err);
+      (void ["CREATE STUDENT ERROR:",err], console.error("School operation event: AdminStudents.jsx"));
       alert(err?.response?.data?.message || "Failed to create student");
     }
   }

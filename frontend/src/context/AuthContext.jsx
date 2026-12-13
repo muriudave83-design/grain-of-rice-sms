@@ -4,21 +4,21 @@ import { clearUserCommentDrafts } from "../utils/commentDraftStore";
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
-  console.log("🧠 AuthProvider INIT");
+
 
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
 
   // 🔁 Restore session on refresh
   useEffect(() => {
-    console.log("🔁 Auth restore running");
+
 
     const token = localStorage.getItem("token");
     const storedUser = localStorage.getItem("user");
 
     // 🚨 HARD RULE: both must exist
     if (!token || !storedUser) {
-      console.warn("⚠️ Incomplete auth state → clearing");
+
 
       localStorage.clear();
       setUser(null);
@@ -31,7 +31,7 @@ export function AuthProvider({ children }) {
       const isExpired = payload.exp * 1000 < Date.now();
 
       if (isExpired) {
-        console.warn("⛔ Token expired → clearing");
+
 
         localStorage.clear();
         setUser(null);
@@ -51,7 +51,7 @@ export function AuthProvider({ children }) {
       });
 
     } catch (err) {
-      console.error("⚠️ Corrupt session → clearing:", err);
+
 
       localStorage.clear();
       setUser(null);
@@ -64,7 +64,7 @@ export function AuthProvider({ children }) {
   const login = (user, token) => {
     // ✅ CORRECT VALIDATION (MATCHES NEW SIGNATURE)
     if (!user || !user.role || !token) {
-      console.error("❌ INVALID LOGIN DATA");
+
       throw new Error("Invalid login data structure");
     }
 
@@ -77,7 +77,7 @@ export function AuthProvider({ children }) {
 
   // 🚪 Logout
   const logout = () => {
-    console.log("🚪 Logging out...");
+
 
     if (user?.id) clearUserCommentDrafts(user.id);
     localStorage.removeItem("token");

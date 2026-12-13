@@ -27,7 +27,7 @@ export default function StudentsPage() {
       setStudents(studentsRes.data);
       setSubjects(subjectsRes.data);
     } catch (err) {
-      console.error("Failed to load students", err);
+      (void ["Failed to load students",err], console.error("School operation event: StudentsPage.jsx"));
     } finally {
       setLoading(false);
     }
@@ -52,7 +52,7 @@ export default function StudentsPage() {
       setShowForm(false);
       fetchData();
     } catch (err) {
-      console.error("Failed to save enrollment", err);
+      (void ["Failed to save enrollment",err], console.error("School operation event: StudentsPage.jsx"));
     }
   }
 

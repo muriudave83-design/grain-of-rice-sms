@@ -59,7 +59,7 @@ router.delete(
 
       res.json({ message: "Category deleted" });
     } catch (error) {
-      console.error(error);
+      (void [error], console.error("School operation event: assignmentCategory.routes.ts"));
       res.status(500).json({ message: "Failed to delete category" });
     }
   }

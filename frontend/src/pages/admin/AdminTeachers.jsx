@@ -70,7 +70,7 @@ export default function AdminTeachers() {
         prev.filter((t) => t.id !== id)
       );
     } catch (err) {
-      console.error("Failed to archive teacher", err);
+      (void ["Failed to archive teacher",err], console.error("School operation event: AdminTeachers.jsx"));
       alert(
         err.response?.data?.message ||
           "Failed to archive teacher"

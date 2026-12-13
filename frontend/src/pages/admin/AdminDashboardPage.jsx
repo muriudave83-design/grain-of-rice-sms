@@ -27,7 +27,7 @@ export default function AdminDashboard() {
       setTerms(validTerms);
       setCurrentTermId((previous) => reconcileDashboardTerm(previous, validTerms));
     } catch (error) {
-      console.error("Failed to fetch terms", error);
+      (void ["Failed to fetch terms",error], console.error("School operation event: AdminDashboardPage.jsx"));
       setTerms([]);
       setCurrentTermId("");
     }
@@ -65,7 +65,7 @@ export default function AdminDashboard() {
       .then((response) => { if (!cancelled) setDiscipline(Array.isArray(response.data) ? response.data : []); })
       .catch((error) => {
         if (!cancelled) {
-          console.error("Failed to load discipline metric", error);
+          (void ["Failed to load discipline metric",error], console.error("School operation event: AdminDashboardPage.jsx"));
           setDisciplineError("Not available");
         }
       });
@@ -92,7 +92,7 @@ export default function AdminDashboard() {
           </select>
           <button type="button" disabled={!currentTermId} onClick={async () => {
             try { await apiClient.put(`/terms/${currentTermId}/lock`); await fetchTerms(); }
-            catch (error) { console.error("Failed to update term", error); }
+            catch (error) { (void ["Failed to update term",error], console.error("School operation event: AdminDashboardPage.jsx")); }
           }} className={`px-3 py-2 text-white disabled:cursor-not-allowed disabled:bg-gray-400 ${currentTerm?.isLocked ? "bg-red-500" : "bg-green-500"}`}>
             {currentTerm?.isLocked ? "Unlock Term" : "Lock Term"}
           </button>

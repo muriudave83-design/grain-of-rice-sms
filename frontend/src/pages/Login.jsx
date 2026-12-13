@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { useNavigate, useLocation } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import api from "../services/apiClient";
 import { useAuth } from "../context/AuthContext";
 
@@ -18,8 +18,8 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
 
   useEffect(() => {
-    console.log("✅ Login component mounted");
-    console.log("🔁 Redirect from:", location.state?.from);
+
+
   }, [location.state]);
 
   async function handleSubmit(e) {
@@ -30,7 +30,7 @@ export default function Login() {
     setError(null);
 
     try {
-      console.log("🚀 Calling API: /auth/login");
+
 
       const res = await api.post("/auth/login", {
         email,
@@ -43,13 +43,15 @@ export default function Login() {
         requirePasswordChange,
         mustChangePassword,
         userId,
+        changeToken,
       } = res.data;
 
       if (requirePasswordChange || mustChangePassword) {
-        console.log("🔐 Password change required");
+
 
         localStorage.clear();
 
+        if(changeToken)sessionStorage.setItem("password-change-token",changeToken);
         if (userId) {
           localStorage.setItem("tempUserId", userId);
         }
@@ -59,7 +61,7 @@ export default function Login() {
       }
 
       if (!token || !user || !user.id) {
-        console.error("🚨 Invalid login response");
+
         throw new Error("Invalid server response. Please contact admin.");
       }
 
@@ -83,11 +85,11 @@ export default function Login() {
       } else if (normalizedRole === "STUDENT") {
         navigate("/student/dashboard", { replace: true });
       } else {
-        console.warn("⚠️ Unknown role, redirecting to home");
+
         navigate("/", { replace: true });
       }
     } catch (err) {
-      console.error("❌ LOGIN ERROR:", err);
+
 
       localStorage.clear();
 
@@ -155,7 +157,7 @@ export default function Login() {
             </div>
           )}
 
-          <form onSubmit={handleSubmit}>
+          <><Link to="/account-access">Activate account or recover password</Link><form onSubmit={handleSubmit}>
             <div className="mb-4">
               <label className="block text-sm font-medium text-gray-700 mb-2">
                 Email Address
@@ -209,7 +211,7 @@ export default function Login() {
             >
               {loading ? "Signing In..." : "Sign In"}
             </button>
-          </form>
+          </form></>
 
           <div className="mt-8 text-center text-sm text-gray-500">
             © 2026 Grain of Rice Academy

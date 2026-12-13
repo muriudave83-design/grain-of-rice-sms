@@ -84,14 +84,11 @@ export default function UsersPage() {
       const safeUsers = normalizeUsers(res.data);
 
       // DEBUG (safe now)
-      console.log(
-        "MARY DEBUG:",
-        safeUsers.find((u) => u.name === "Mary")
-      );
+      (void ["MARY DEBUG:",safeUsers.find((u) => u.name === "Mary")], console.info("School operation event: UsersPage.jsx"));
 
       setUsers(safeUsers);
     } catch (err) {
-      console.error("Failed to load users", err);
+      (void ["Failed to load users",err], console.error("School operation event: UsersPage.jsx"));
     } finally {
       setLoading(false);
     }
@@ -102,7 +99,7 @@ export default function UsersPage() {
       const res = await apiClient.get("/students");
       setStudents(res.data);
     } catch (err) {
-      console.error("Failed to load students", err);
+      (void ["Failed to load students",err], console.error("School operation event: UsersPage.jsx"));
     }
   }
 
@@ -111,7 +108,7 @@ export default function UsersPage() {
       const res = await apiClient.get("/admin/classes");
       setClasses(res.data);
     } catch (err) {
-      console.error("Failed to load classes", err);
+      (void ["Failed to load classes",err], console.error("School operation event: UsersPage.jsx"));
     }
   }
 
@@ -203,7 +200,7 @@ export default function UsersPage() {
       // 🔥 REFRESH WITH NORMALIZATION
       fetchUsers();
     } catch (err) {
-      console.error("❌ SAVE ERROR:", err);
+      (void ["❌ SAVE ERROR:",err], console.error("School operation event: UsersPage.jsx"));
       alert(
         err?.response?.data?.message ||
           err.message ||
@@ -219,7 +216,7 @@ export default function UsersPage() {
       await apiClient.patch(`/admin/users/${userId}/archive`);
       fetchUsers(); // 🔥 re-normalizes
     } catch (err) {
-      console.error("Archive failed", err);
+      (void ["Archive failed",err], console.error("School operation event: UsersPage.jsx"));
       alert(err?.response?.data?.message || "Archive failed.");
     }
   }
@@ -232,7 +229,7 @@ export default function UsersPage() {
       await apiClient.patch(`/admin/users/${userId}/restore`);
       fetchUsers(); // 🔥 re-normalizes
     } catch (err) {
-      console.error("Restore failed", err);
+      (void ["Restore failed",err], console.error("School operation event: UsersPage.jsx"));
       alert(err?.response?.data?.message || "Restore failed.");
     }
   }
@@ -246,10 +243,10 @@ export default function UsersPage() {
       );
 
       alert(
-        `Temporary Password:\n\n${res.data.temporaryPassword}\n\nUser must change it on login.`
+        `Private single-use recovery link (expires in 30 minutes):\n\n${window.location.origin}${res.data.activationPath}\n\nDeliver privately to the account owner. Their password has not changed.`
       );
     } catch (err) {
-      console.error("Reset failed", err);
+      (void ["Reset failed",err], console.error("School operation event: UsersPage.jsx"));
       alert(err?.response?.data?.message || "Reset failed.");
     }
   }

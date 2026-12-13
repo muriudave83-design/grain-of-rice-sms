@@ -11,7 +11,7 @@ if (!API_URL) {
 }
 
 // 🧠 DEBUG
-console.log("🌍 API URL:", API_URL);
+
 
 // =====================================
 // 🚀 AXIOS INSTANCE
@@ -81,19 +81,14 @@ apiClient.interceptors.response.use(
   (error) => {
     const message = getErrorMessage(error);
 
-    console.error("❌ API ERROR:", {
-      url: error.config?.url,
-      method: error.config?.method,
-      status: error.response?.status,
-      message,
-    });
+
 
     // 🔐 Optional auth warning
     if (error.response) {
       const status = error.response.status;
 
       if (status === 401 || status === 403) {
-        console.warn("⚠️ Unauthorized request");
+
       }
     }
 

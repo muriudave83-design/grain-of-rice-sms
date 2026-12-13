@@ -22,7 +22,7 @@ export default function Sponsorship() {
       const locked = res.data.some((t) => t.isLocked);
       setIsLocked(locked);
     } catch (err) {
-      console.error("Failed to fetch lock:", err);
+      (void ["Failed to fetch lock:",err], console.error("School operation event: Sponsorship.jsx"));
     }
   };
 
@@ -34,7 +34,7 @@ export default function Sponsorship() {
       setData(res.data);
       setStudents(studentsRes.data);
     } catch (err) {
-      console.error("Failed to fetch sponsorship data:", err);
+      (void ["Failed to fetch sponsorship data:",err], console.error("School operation event: Sponsorship.jsx"));
     }
   };
 
@@ -69,7 +69,7 @@ export default function Sponsorship() {
       alert("Sponsorship added");
       fetchData();
     } catch (err) {
-      console.error("Failed to add sponsorship:", err);
+      (void ["Failed to add sponsorship:",err], console.error("School operation event: Sponsorship.jsx"));
       alert("Error adding sponsorship");
     }
   };
@@ -193,7 +193,7 @@ export default function Sponsorship() {
                             fetchData();
                             alert("Updated");
                           } catch (err) {
-                            console.error("Update failed:", err);
+                            (void ["Update failed:",err], console.error("School operation event: Sponsorship.jsx"));
                             alert("Update failed");
                           }
                         }}
@@ -215,7 +215,7 @@ export default function Sponsorship() {
                             fetchData();
                             alert("Deleted");
                           } catch (err) {
-                            console.error("Delete failed:", err);
+                            (void ["Delete failed:",err], console.error("School operation event: Sponsorship.jsx"));
                             alert("Delete failed");
                           }
                         }}

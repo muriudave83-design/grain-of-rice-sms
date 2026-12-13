@@ -1,3 +1,4 @@
+import {safeUserSelect} from "../services/accountAccess.service";
 import express from "express"
 import { prisma } from "../prisma/client"
 import { markAllPresent, markAttendance, startAfternoonAttendance } from "../controllers/attendance/markAttendance.controller"
@@ -28,7 +29,7 @@ router.get("/classes", async (_req, res) => {
     })
     return res.json(classes)
   } catch (error) {
-    console.error("Failed to load attendance report classes", error)
+    (void ["Failed to load attendance report classes",error], console.error("School operation event: adminAttendance.routes.ts"))
     return res.status(500).json({ message: "Failed to load classes" })
   }
 })
@@ -102,7 +103,7 @@ router.get("/summary", async (req, res) => {
     })
 
   } catch (error) {
-    console.error(error)
+    (void [error], console.error("School operation event: adminAttendance.routes.ts"))
 
     res.status(500).json({
       error: "Failed to load attendance summary"
@@ -192,7 +193,7 @@ router.get("/by-class", async (req, res) => {
     res.json(result)
 
   } catch (error) {
-    console.error(error)
+    (void [error], console.error("School operation event: adminAttendance.routes.ts"))
 
     res.status(500).json({
       error: "Failed to load attendance by class"
@@ -231,7 +232,7 @@ router.get("/class/:classId", async (req, res) => {
         isArchived: false,
       },
       include: {
-        user: true,
+        user: {select:safeUserSelect},
         attendanceEntries: {
           where: { attendanceSessionId: { in: sessionIds } },
           include: {
@@ -262,7 +263,7 @@ router.get("/class/:classId", async (req, res) => {
     })
 
   } catch (error) {
-    console.error(error)
+    (void [error], console.error("School operation event: adminAttendance.routes.ts"))
 
     res.status(500).json({
       error: "Failed to load class attendance"

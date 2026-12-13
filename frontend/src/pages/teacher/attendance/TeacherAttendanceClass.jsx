@@ -46,7 +46,7 @@ export default function TeacherAttendanceClass() {
         setLoading(false);
       })
       .catch((err) => {
-        console.error("❌ Attendance API error:", err);
+        (void ["❌ Attendance API error:",err], console.error("School operation event: TeacherAttendanceClass.jsx"));
         setError(err.response?.status);
         setLoading(false);
       });

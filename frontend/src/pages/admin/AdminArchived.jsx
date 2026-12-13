@@ -22,7 +22,7 @@ export default function AdminArchived() {
       const res = await api.get("/admin/archived/students", { params: { search, page: 1, pageSize: 100 } });
       setStudents(res.data.records || []);
     } catch (err) {
-      console.error("Failed to load archived students", err);
+      (void ["Failed to load archived students",err], console.error("School operation event: AdminArchived.jsx"));
     }
   }, [search]);
 
@@ -31,7 +31,7 @@ export default function AdminArchived() {
       const res = await api.get("/admin/archived/teachers");
       setArchivedTeachers(res.data);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: AdminArchived.jsx"));
     }
   };
 
@@ -40,7 +40,7 @@ export default function AdminArchived() {
       const res = await api.get("/admin/archived/parents");
       setArchivedParents(res.data);
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: AdminArchived.jsx"));
     }
   };
 
@@ -68,7 +68,7 @@ export default function AdminArchived() {
       await api.put(`/admin/students/${student.id}/restore`, { classId });
       setStudents((prev) => prev.filter((s) => s.id !== student.id));
     } catch (err) {
-      console.error("Restore failed", err);
+      (void ["Restore failed",err], console.error("School operation event: AdminArchived.jsx"));
       alert("Failed to restore student");
     }
   };
@@ -80,7 +80,7 @@ export default function AdminArchived() {
         prev.filter((t) => t.id !== id)
       );
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: AdminArchived.jsx"));
       alert("Failed to restore teacher");
     }
   };
@@ -92,7 +92,7 @@ export default function AdminArchived() {
         prev.filter((p) => p.id !== id)
       );
     } catch (err) {
-      console.error(err);
+      (void [err], console.error("School operation event: AdminArchived.jsx"));
       alert("Failed to restore parent");
     }
   };

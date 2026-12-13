@@ -53,7 +53,7 @@ export default function AdminAttendanceClass() {
 
   useEffect(() => {
     setLoading(true);
-    fetchStudents().catch((error) => console.error("Failed to fetch attendance", error));
+    fetchStudents().catch((error) => (void ["Failed to fetch attendance",error], console.error("School operation event: AdminAttendanceClass.jsx")));
   }, [fetchStudents]);
 
   const markAttendance = async (studentId, status, period, refresh = true) => {

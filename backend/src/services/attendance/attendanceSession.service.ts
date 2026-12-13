@@ -166,21 +166,11 @@ export class AttendanceSessionService {
     classId: number;
     requester: { role: string; teacherId?: number };
   }) {
-    if (requester.role === "TEACHER") {
-      const owns = await prisma.teacherSubject.findFirst({
-        where: { classId, teacherId: requester.teacherId, isActive: true, class: { isArchived: false } },
-        select: { id: true },
-      });
-
-      if (!owns) {
-        throw { status: 403, message: "Unauthorized" };
-      }
+    let permitted:any={classId};
+    if(requester.role==="TEACHER"){
+      const owns=await prisma.teacherSubject.findFirst({where:{classId,teacherId:requester.teacherId,isActive:true},select:{id:true}});
+      if(!owns){const grants=await prisma.academicTeachingAssignment.findMany({where:{classId,teacherId:requester.teacherId},select:{termId:true}});permitted={classId,OR:[{teacherId:requester.teacherId},{termId:{in:grants.map(g=>g.termId)}}]};}
     }
-
-    return prisma.attendanceSession.findMany({
-      where: { classId },
-      include: { entries: true },
-      orderBy: { date: "desc" },
-    });
+    return prisma.attendanceSession.findMany({where:permitted,include:{entries:true},orderBy:{date:"desc"}});
   }
 }

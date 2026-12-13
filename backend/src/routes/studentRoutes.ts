@@ -1,3 +1,5 @@
+import {studentOverview} from "../services/studentPortal.service";
+import {safeUserSelect} from "../services/accountAccess.service";
 import { Router } from "express";
 import { AttendanceSessionStatus } from "@prisma/client";
 import { prisma } from "../prisma/client";
@@ -34,7 +36,7 @@ router.get(
 router.get(
   "/:id/transcript",
   authenticate,
-  authorizeStudentAccess,
+  requireRole(["ADMIN","TEACHER"]),
   getStudentTranscript
 );
 
@@ -45,8 +47,8 @@ router.post(
   requireRole(["ADMIN", "TEACHER"]),
   async (req, res) => {
     try {
-      console.log("🔥 CREATE STUDENT ROUTE HIT");
-      console.log("📦 RAW BODY:", req.body);
+
+
 
       let { firstName, lastName, classId, admissionNo, dob, userId } = req.body;
 
@@ -54,14 +56,7 @@ router.post(
       classId = classId ? Number(classId) : null;
       userId = userId ? Number(userId) : null;
 
-      console.log("🔄 NORMALIZED:", {
-        firstName,
-        lastName,
-        classId,
-        admissionNo,
-        dob,
-        userId,
-      });
+
 
       // ✅ VALIDATION (prevents 500 crashes)
       if (!firstName || !lastName) {
@@ -131,14 +126,14 @@ router.post(
         },
       });
 
-      console.log("✅ STUDENT CREATED:", student);
+
 
       res.status(201).json(student);
     } catch (err: any) {
-      console.error("❌ CREATE STUDENT ERROR:");
-      console.error("Message:", err.message);
-      console.error("Meta:", err.meta);
-      console.error("Stack:", err.stack);
+
+
+
+
 
       res.status(500).json({
         message: "Student creation failed",
@@ -171,7 +166,7 @@ router.get(
         orderBy: { id: "asc" },
         include: {
           class: true,
-          user: true,
+          user: {select: safeUserSelect},
           parentLinks: {
             include: {
               parent: true,
@@ -182,7 +177,7 @@ router.get(
 
       res.json(students);
     } catch (err) {
-      console.error(err);
+
       res.status(500).json({ message: "Server error" });
     }
   }
@@ -206,7 +201,7 @@ router.get(
 
       res.json(students);
     } catch (err) {
-      console.error(err);
+
       res.status(500).json({ error: "Failed to fetch archived students" });
     }
   }
@@ -221,20 +216,21 @@ router.get(
     try {
       const id = Number(req.params.id);
 
+      if(req.user!.role === "STUDENT")return res.json(await studentOverview(prisma,req.user!.id));
       const student = await prisma.student.findUnique({
         where: { id },
         include: {
           class: true,
-          user: true,
+          user: {select: safeUserSelect},
           parentLinks: {
             include: {
               parent: true,
             },
           },
-          guardians: { include: { user: true } },
+          guardians: { include: { user: {select: safeUserSelect} } },
           sponsorships: { include: { sponsor: true } },
           enrollments: { include: { subject: true } },
-          grades: true,
+
           invoices: true,
           discipline: true,
         },
@@ -246,7 +242,7 @@ router.get(
 
       res.json(student);
     } catch (err) {
-      console.error(err);
+
       res.status(500).json({ message: "Server error" });
     }
   }
@@ -265,7 +261,7 @@ router.delete(
 
       res.json({ message: "Student archived" });
     } catch (err) {
-      console.error(err);
+
       res.status(500).json({ error: "Failed to archive student" });
     }
   }
@@ -285,7 +281,7 @@ router.put(
 
       res.json({ message: "Student restored" });
     } catch (err) {
-      console.error(err);
+
       res.status(500).json({ error: "Restore failed" });
     }
   }
@@ -399,7 +395,7 @@ router.get(
         healthNotes: student?.healthNotes || "",
       });
     } catch (error) {
-      console.error("DETAILS ERROR:", error);
+
 
       res.status(500).json({
         message: "Failed to load student details",
@@ -444,13 +440,13 @@ router.post(
         data: {
           studentId,
           message: message.trim(),
-          createdAt: new Date(), 
+          createdAt: new Date(),
         },
       });
 
       res.status(201).json(log);
     } catch (error) {
-      console.error("CREATE LOG ERROR:", error);
+
 
       res.status(500).json({
         message: "Failed to create contact log",
@@ -528,7 +524,7 @@ router.post(
             },
           });
 
-          console.log(`✅ Created new class: ${normalizedClassName}`);
+
         }
 
         // ✅ CHECK DUPLICATE ADMISSION NUMBER

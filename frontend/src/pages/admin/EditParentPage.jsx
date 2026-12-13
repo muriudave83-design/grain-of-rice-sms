@@ -30,7 +30,7 @@ export default function EditParentPage() {
         phone: res.data.phone || "",
       });
     } catch (err) {
-      console.error("Failed to fetch parent", err);
+      (void ["Failed to fetch parent",err], console.error("School operation event: EditParentPage.jsx"));
       alert("Failed to load parent");
     } finally {
       setLoading(false);
@@ -52,7 +52,7 @@ export default function EditParentPage() {
 
       navigate("/dashboard/admin/parents");
     } catch (err) {
-      console.error("Failed to update parent", err);
+      (void ["Failed to update parent",err], console.error("School operation event: EditParentPage.jsx"));
       alert("Failed to update parent");
     } finally {
       setSaving(false);
@@ -66,21 +66,14 @@ export default function EditParentPage() {
       await apiClient.put(`/admin/parents/${id}/archive`);
       navigate("/dashboard/admin/parents");
     } catch (err) {
-      console.error("Failed to archive parent", err);
+      (void ["Failed to archive parent",err], console.error("School operation event: EditParentPage.jsx"));
       alert("Failed to archive parent");
     }
   };
 
-  const handleResetPassword = async () => {
-    if (!window.confirm("Reset password to default (123456)?")) return;
-
-    try {
-      await apiClient.put(`/admin/users/${id}/reset-password`);
-      alert("Password reset to default: 123456");
-    } catch (err) {
-      console.error("Failed to reset password", err);
-      alert("Failed to reset password");
-    }
+  const handleResetPassword = () => {
+    alert("Use Account access to choose the linked user and issue a private recovery link. Their existing password will not change until they use it.");
+    navigate("/dashboard/admin/student-access");
   };
 
   if (loading) {

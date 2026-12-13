@@ -1,3 +1,6 @@
+import {authThrottle} from "../middlewares/authThrottle";
+import {completeAccountAccess} from "../services/accountAccess.service";
+import {prisma} from "../prisma/client";
 import { Router } from "express";
 import {
   registerUser,
@@ -18,7 +21,7 @@ router.post("/register", registerUser);
 // AUTH — LOGIN
 // POST /api/auth/login
 // ======================================================
-router.post("/login", loginUser);
+router.post("/login", authThrottle, loginUser);
 
 // ======================================================
 // AUTH — CURRENT USER
@@ -34,7 +37,10 @@ router.get("/me", authenticate, (req, res) => {
 // ======================================================
 router.patch(
   "/change-password",
+  authThrottle,
   changePassword
 );
 
+router.post("/complete-account",authThrottle,async(req,res)=>{try{res.setHeader("Cache-Control","no-store");return res.json(await completeAccountAccess(prisma,req.body?.token,req.body?.password));}catch(e:any){return res.status(e.status??400).json({message:e.status?e.message:"Link could not be used. Request a new link."});}});
+router.post("/request-recovery",authThrottle,(_req,res)=>res.json({message:"Ask the school administrator for a private, single-use recovery link. Do not share your password."}));
 export default router;

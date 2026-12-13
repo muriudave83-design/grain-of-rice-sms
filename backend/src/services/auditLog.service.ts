@@ -36,6 +36,6 @@ export async function createAuditLog({
     });
   } catch (error) {
     // 🔒 NON-BLOCKING — audit must never break core flows
-    console.error("AuditLog creation failed:", error);
+    (void ["AuditLog creation failed:",error], console.error("School operation event: auditLog.service.ts"));
   }
 }

@@ -31,7 +31,7 @@ export default function SubjectsPage() {
       setSubjects(subjectsRes.data);
       setClasses(classesRes.data);
     } catch (err) {
-      console.error("Failed to load subjects", err);
+      (void ["Failed to load subjects",err], console.error("School operation event: SubjectsPage.jsx"));
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export default function SubjectsPage() {
       setShowForm(false);
       fetchData();
     } catch (err) {
-      console.error("Failed to save subject", err);
+      (void ["Failed to save subject",err], console.error("School operation event: SubjectsPage.jsx"));
 
       // ✅ SHOW REAL BACKEND ERROR
       if (err.response?.data?.error) {
@@ -88,7 +88,7 @@ export default function SubjectsPage() {
       await api.delete(`/admin/subjects/${subject.id}`);
       fetchData();
     } catch (err) {
-      console.error("Failed to delete subject", err);
+      (void ["Failed to delete subject",err], console.error("School operation event: SubjectsPage.jsx"));
     }
   }
 

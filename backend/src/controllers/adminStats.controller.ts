@@ -22,7 +22,7 @@ export const getAdminStats = async (req: Request, res: Response) => {
       classes
     });
   } catch (err) {
-    console.error("Admin stats error:", err);
+    (void ["Admin stats error:",err], console.error("School operation event: adminStats.controller.ts"));
     res.status(500).json({ message: "Failed to load stats" });
   }
 };

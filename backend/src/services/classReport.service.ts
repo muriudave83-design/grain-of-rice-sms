@@ -1,3 +1,4 @@
+import {historicalScope} from "./historicalEnrollment.service";
 import { loadReportAttendance } from "./attendance/reportAttendance.service";
 import { loadAuthoritativeReportResults } from "./authoritativeReport.service";
 
@@ -48,7 +49,7 @@ export async function loadClassReports(
   },
 ) {
   const students: ReportStudent[] = await client.student.findMany({
-    where: { classId: input.classId, isArchived: false },
+    where: await historicalScope(client, input.classId, input.termId),
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
     select: {
       id: true,

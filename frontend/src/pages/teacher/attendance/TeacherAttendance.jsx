@@ -26,7 +26,7 @@ export default function TeacherAttendance() {
 
         setClasses(sorted);
       } catch (err) {
-        console.error("CLASSES FETCH ERROR:", err);
+        (void ["CLASSES FETCH ERROR:",err], console.error("School operation event: TeacherAttendance.jsx"));
       }
     }
 
@@ -52,10 +52,7 @@ export default function TeacherAttendance() {
             if (err.response?.status === 404) {
               // ✅ NORMAL: no session yet → do nothing
             } else {
-              console.error(
-                `Session fetch error for class ${c.id}:`,
-                err
-              );
+              (void [`Session fetch error for class ${c.id}:`,err], console.error("School operation event: TeacherAttendance.jsx"));
             }
           }
         })
@@ -90,7 +87,7 @@ export default function TeacherAttendance() {
         }
       } catch (err) {
         if (err.response?.status !== 404) {
-          console.error("Session check error:", err);
+          (void ["Session check error:",err], console.error("School operation event: TeacherAttendance.jsx"));
         }
         // ✅ 404 = continue to create
       }
@@ -106,7 +103,7 @@ export default function TeacherAttendance() {
 
       navigate(`/teacher/attendance/session/${sessionId}`);
     } catch (err) {
-      console.error("Start attendance error:", err);
+      (void ["Start attendance error:",err], console.error("School operation event: TeacherAttendance.jsx"));
       alert("Could not start attendance");
     } finally {
       setLoadingClassId(null);

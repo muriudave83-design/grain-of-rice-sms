@@ -12,7 +12,7 @@ router.get("/classes", async (_req, res) => {
   try {
     return res.json(await listAdminGradebookClasses(prisma));
   } catch (error) {
-    console.error("SCHOOL GRADEBOOK CLASSES ERROR:", error);
+    (void ["SCHOOL GRADEBOOK CLASSES ERROR:",error], console.error("School operation event: schoolGradebookViewer.routes.ts"));
     return res.status(500).json({ message: "Failed to load gradebook classes" });
   }
 });
@@ -25,7 +25,7 @@ router.get("/classes/:classId/options", async (req, res) => {
     if (!options) return res.status(404).json({ message: "Active class not found" });
     return res.json(options);
   } catch (error) {
-    console.error("SCHOOL GRADEBOOK OPTIONS ERROR:", error);
+    (void ["SCHOOL GRADEBOOK OPTIONS ERROR:",error], console.error("School operation event: schoolGradebookViewer.routes.ts"));
     return res.status(500).json({ message: "Failed to load gradebook options" });
   }
 });
@@ -40,7 +40,7 @@ router.get("/teacher-subjects/:teacherSubjectId", async (req, res) => {
     if (!gradebook) return res.status(404).json({ message: "Gradebook selection not found" });
     return res.json(gradebook);
   } catch (error) {
-    console.error("SCHOOL GRADEBOOK ERROR:", error);
+    (void ["SCHOOL GRADEBOOK ERROR:",error], console.error("School operation event: schoolGradebookViewer.routes.ts"));
     return res.status(500).json({ message: "Failed to load gradebook" });
   }
 });

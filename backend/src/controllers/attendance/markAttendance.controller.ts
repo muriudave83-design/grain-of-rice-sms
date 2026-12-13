@@ -71,7 +71,7 @@ export async function markAttendance(req: Request, res: Response) {
     });
     return res.json(record);
   } catch (error) {
-    console.error("Mark attendance error:", error);
+    (void ["Mark attendance error:",error], console.error("School operation event: markAttendance.controller.ts"));
     return res.status(500).json({ message: "Internal server error" });
   }
 }

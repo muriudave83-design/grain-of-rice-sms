@@ -133,7 +133,7 @@ export async function getTerms(
     return res.json(formattedTerms);
 
   } catch (error: any) {
-    console.error(error);
+    (void [error], console.error("School operation event: termController.ts"));
 
     return res.status(500).json({
       message: "Failed to fetch terms",
@@ -187,10 +187,7 @@ export async function createTerm(
     return res.status(201).json(term);
 
   } catch (error: any) {
-    console.error(
-      "CREATE TERM ERROR:",
-      error
-    );
+    (void ["CREATE TERM ERROR:",error], console.error("School operation event: termController.ts"));
 
     return res.status(500).json({
       message: "Failed to create term",
@@ -227,7 +224,7 @@ export const toggleTermLock = async (
     return res.json(updated);
 
   } catch (error: any) {
-    console.error(error);
+    (void [error], console.error("School operation event: termController.ts"));
 
     return res.status(500).json({
       message:
@@ -291,7 +288,7 @@ export async function updateTerm(
     return res.json(updated);
 
   } catch (error: any) {
-    console.error(error);
+    (void [error], console.error("School operation event: termController.ts"));
 
     return res.status(500).json({
       message: "Failed to update term",
@@ -326,7 +323,7 @@ export async function deleteTerm(
     });
 
   } catch (error: any) {
-    console.error(error);
+    (void [error], console.error("School operation event: termController.ts"));
     if (error?.status) return res.status(error.status).json({ message: error.message });
     if (error?.code === "P2003") {
       return res.status(409).json({

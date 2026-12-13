@@ -1,3 +1,5 @@
+import {historicalScope,historicalTeacherAllowed} from "../services/historicalEnrollment.service";
+import {loadClassReports} from "../services/classReport.service";
 // backend/src/controllers/gradebookController.ts
 import { Request, Response } from "express";
 import { prisma } from "../prisma/client";
@@ -10,286 +12,29 @@ import {
 /**
  * Teacher gradebook (NEVER FAIL VERSION)
  */
-export const getTeacherGradebook = async (req: Request, res: Response) => {
-  try {
-    const teacher = (req as any).user;
-    const subjectId = Number(req.params.subjectId);
-
-    const teacherSubjects = await prisma.teacherSubject.findMany({
-      where: { teacherId: teacher.id, subjectId, isActive: true, class: { isArchived: false } },
-      include: { subject: true },
-    });
-    const subject = teacherSubjects[0]?.subject;
-
-    if (!subject) {
-      return res.status(200).json({
-        message: "Subject not found",
-        subject: null,
-        students: [],
-      });
-    }
-
-    // ✅ Safe enrollments
-    const enrollments = await prisma.enrollment.findMany({
-      where: {
-        subjectId,
-        student: {
-          classId: { in: teacherSubjects.map((item) => item.classId) },
-          isArchived: false,
-        },
-      },
-      include: { student: true },
-    });
-
-    if (!enrollments.length) {
-      return res.status(200).json({
-        message: "No students enrolled in this subject",
-        subject: { id: subject.id, name: subject.name },
-        students: [],
-      });
-    }
-
-    const studentIds = enrollments.map((e) => e.studentId);
-
-    const studentMap = new Map<number, any>();
-    enrollments.forEach((e) => {
-      studentMap.set(e.studentId, {
-        studentId: e.student.id,
-        firstName: e.student.firstName,
-        lastName: e.student.lastName,
-        admissionNo: e.student.admissionNo,
-      });
-    });
-
-    // ✅ Safe compute (never crash)
-    let finals: any = {};
-    try {
-      finals = await computeFinalForStudentsBulk(studentIds, subjectId);
-    } catch (err) {
-      console.error("⚠️ computeFinalForStudentsBulk failed:", err);
-      finals = {};
-    }
-
-    const rows = studentIds.map((id) => {
-      const base = studentMap.get(id);
-
-      const data = finals?.[id] || {
-        finalScore: 0,
-        details: [],
-        missingCount: 0,
-        assessmentCount: 0,
-      };
-
-      return {
-        ...base,
-        finalScore: Number(((data.finalScore || 0) * 100).toFixed(2)),
-        missingCount: data.missingCount || 0,
-        assessmentCount: data.assessmentCount || 0,
-        details: data.details || [],
-      };
-    });
-
-    // ✅ Safe sorting
-    const { sortBy = "lastName", order = "asc", filterMissing } = req.query;
-
-    let resultRows = rows;
-
-    if (filterMissing === "true") {
-      resultRows = resultRows.filter((r) => r.missingCount > 0);
-    }
-
-    if (sortBy === "finalScore") {
-      resultRows.sort((a, b) =>
-        order === "asc"
-          ? a.finalScore - b.finalScore
-          : b.finalScore - a.finalScore
-      );
-    } else if (sortBy === "missing") {
-      resultRows.sort((a, b) =>
-        order === "asc"
-          ? a.missingCount - b.missingCount
-          : b.missingCount - a.missingCount
-      );
-    } else {
-      resultRows.sort((a, b) => {
-        const nameA = `${a.lastName} ${a.firstName}`.toLowerCase();
-        const nameB = `${b.lastName} ${b.firstName}`.toLowerCase();
-        return order === "asc"
-          ? nameA.localeCompare(nameB)
-          : nameB.localeCompare(nameA);
-      });
-    }
-
-    return res.status(200).json({
-      message: "Gradebook loaded",
-      subject: { id: subject.id, name: subject.name },
-      students: resultRows,
-    });
-  } catch (err) {
-    console.error("🔥 Gradebook fatal error:", err);
-
-    return res.status(200).json({
-      message: "Could not load gradebook",
-      subject: null,
-      students: [],
-    });
-  }
+export const getTeacherGradebook=async(req:Request,res:Response)=>{
+ try{const termId=Number(req.query.termId),subjectId=Number(req.params.subjectId);if(!termId)return res.status(400).json({message:"Select an academic term; results from different years cannot be combined"});
+ const term=await prisma.term.findUnique({where:{id:termId}});if(!term)return res.status(404).json({message:"Term not found"});
+ if(!await historicalTeacherAllowed(prisma,req.user!.id,term.classId,termId,subjectId))return res.status(403).json({message:"Not authorized for this historical class/subject"});
+ const rows=await loadClassReports(prisma,{classId:term.classId,termId,termStartDate:term.startDate,termEndDate:term.endDate,requestingTeacherId:req.user!.id});
+ return res.json({subject:await prisma.subject.findUnique({where:{id:subjectId},select:{id:true,name:true}}),students:rows.map((s:any)=>({...s,finalScore:s.subjects.find((x:any)=>x.subjectId===subjectId)?.finalGrade??null,details:s.subjects.filter((x:any)=>x.subjectId===subjectId)}))});
+ }catch{return res.status(503).json({message:"Historical gradebook could not be loaded. Try again."});}
 };
 
 /**
  * Parent view (SAFE)
  */
-export const getParentGradebook = async (req: Request, res: Response) => {
-  try {
-    const parent = (req as any).user;
-    const studentId = Number(req.params.studentId);
-
-    // ✅ Always enforce guardian relationship (no admin bypass here)
-    const guard = await prisma.guardian.findFirst({
-      where: { studentId, userId: parent.id },
-    });
-
-    if (!guard) {
-      return res.status(200).json({
-        message: "You are not authorized to view this student",
-        studentId,
-        subjects: [],
-      });
-    }
-
-    const enrollments = await prisma.enrollment.findMany({
-      where: { studentId },
-      include: { subject: true },
-    });
-
-    if (!enrollments.length) {
-      return res.status(200).json({
-        message: "Student is not enrolled in any subjects",
-        studentId,
-        subjects: [],
-      });
-    }
-
-    const results: any[] = [];
-
-    for (const e of enrollments) {
-      try {
-        const { finalScore, details } = await computeFinalForStudent(
-          studentId,
-          e.subjectId
-        );
-
-        results.push({
-          subjectId: e.subjectId,
-          subjectName: e.subject.name,
-          finalScore: Number((finalScore * 100).toFixed(2)),
-          assessmentCount: details.length,
-          details,
-        });
-      } catch (err) {
-        console.error("⚠️ computeFinalForStudent failed:", err);
-
-        results.push({
-          subjectId: e.subjectId,
-          subjectName: e.subject.name,
-          finalScore: 0,
-          assessmentCount: 0,
-          details: [],
-        });
-      }
-    }
-
-    return res.status(200).json({
-      message: "Parent gradebook loaded",
-      studentId,
-      subjects: results,
-    });
-  } catch (err) {
-    console.error("🔥 Parent gradebook error:", err);
-
-    return res.status(200).json({
-      message: "Could not load parent gradebook",
-      studentId: null,
-      subjects: [],
-    });
-  }
+export const getParentGradebook = async (req: Request,res: Response)=>{
+ try{
+  const studentId=Number(req.params.studentId);
+  const allowed=await prisma.parentStudent.findFirst({where:{studentId,parent:{userId:req.user!.id}}});
+  const guardian=allowed||await prisma.guardian.findFirst({where:{studentId,userId:req.user!.id}});
+  if(!guardian)return res.status(403).json({message:"Not authorized for this student"});
+  const cards=await prisma.reportCard.findMany({where:{studentId,status:"PUBLISHED",...(Number(req.query.termId)?{termId:Number(req.query.termId)}:{})},select:{termId:true,subjects:{select:{subjectId:true,total:true,subject:{select:{name:true}}}}},orderBy:{generatedAt:"desc"},take:1});
+  return res.json({studentId,subjects:cards[0]?.subjects.map(s=>({subjectId:s.subjectId,subjectName:s.subject.name,finalScore:s.total,assessmentCount:null,details:[],status:"PUBLISHED"}))??[],message:cards.length?undefined:"No published results available"});
+ }catch{return res.status(503).json({message:"Published gradebook is temporarily unavailable"});}
 };
 
-/**
- * Admin overview (SAFE)
- */
-export const getAdminOverview = async (req: Request, res: Response) => {
-  try {
-    const { subjectId } = req.query;
-
-    const where: any = {};
-    if (subjectId) where.id = Number(subjectId);
-
-    const subjects = await prisma.subject.findMany({ where });
-
-    if (!subjects.length) {
-      return res.status(200).json({
-        message: "No subjects found",
-        overview: [],
-      });
-    }
-
-    const overview: any[] = [];
-
-    for (const s of subjects) {
-      try {
-        const enrollments = await prisma.enrollment.findMany({
-          where: { subjectId: s.id },
-          include: { student: true },
-        });
-
-        const studentIds = enrollments.map((e) => e.studentId);
-
-        let finals: any = {};
-        try {
-          finals = await computeFinalForStudentsBulk(studentIds, s.id);
-        } catch (err) {
-          console.error("⚠️ bulk compute failed:", err);
-          finals = {};
-        }
-
-        const studentsSummary = studentIds.map((id) => {
-          const student = enrollments.find((e) => e.studentId === id)?.student;
-
-          return {
-            studentId: id,
-            name: student
-              ? `${student.firstName} ${student.lastName}`
-              : "Unknown",
-            finalScore: Number(
-              ((finals?.[id]?.finalScore || 0) * 100).toFixed(2)
-            ),
-            missingCount: finals?.[id]?.missingCount || 0,
-          };
-        });
-
-        overview.push({
-          subjectId: s.id,
-          subjectName: s.name,
-          teacherId: s.teacherId,
-          studentCount: studentIds.length,
-          students: studentsSummary,
-        });
-      } catch (err) {
-        console.error("⚠️ subject processing failed:", err);
-      }
-    }
-
-    return res.status(200).json({
-      message: "Admin overview loaded",
-      overview,
-    });
-  } catch (err) {
-    console.error("🔥 Admin overview error:", err);
-
-    return res.status(200).json({
-      message: "Could not load admin overview",
-      overview: [],
-    });
-  }
+export const getAdminOverview=async(req:Request,res:Response)=>{
+ try{const termId=Number(req.query.termId);if(!termId)return res.status(400).json({message:"Choose an academic term; years are never combined"});const term=await prisma.term.findUnique({where:{id:termId}});if(!term)return res.status(404).json({message:"Term not found"});return res.json({termId,classId:term.classId,overview:await loadClassReports(prisma,{classId:term.classId,termId,termStartDate:term.startDate,termEndDate:term.endDate})});}catch{return res.status(503).json({message:"Historical overview could not be loaded"});}
 };

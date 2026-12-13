@@ -34,7 +34,7 @@ export default function AdminStudents() {
       setClasses(classesRes.data || []);
       setParents(parentsRes.data || []);
     } catch (err) {
-      console.error("Failed to load students data", err);
+      (void ["Failed to load students data",err], console.error("School operation event: AdminStudents.backup.jsx"));
       setError("Failed to load students");
     } finally {
       setLoading(false);
@@ -65,17 +65,14 @@ export default function AdminStudents() {
       // 🔥 DEBUG LOGS
       console.log("======================================");
       console.log("🚀 BACKEND VERSION TEST 123");
-      console.log("API BASE URL:", apiClient.defaults.baseURL);
-      console.log(
-        "FULL URL:",
-        `${apiClient.defaults.baseURL}/admin/students`
-      );
-      console.log("PAYLOAD:", payload);
+      (void ["API BASE URL:",apiClient.defaults.baseURL], console.info("School operation event: AdminStudents.backup.jsx"));
+      (void ["FULL URL:",`${apiClient.defaults.baseURL}/admin/students`], console.info("School operation event: AdminStudents.backup.jsx"));
+      (void ["PAYLOAD:",payload], console.info("School operation event: AdminStudents.backup.jsx"));
       console.log("======================================");
 
       const response = await apiClient.post("/admin/students", payload);
 
-      console.log("✅ RESPONSE:", response.data);
+      (void ["✅ RESPONSE:",response.data], console.info("School operation event: AdminStudents.backup.jsx"));
 
       setForm({
         firstName: "",
@@ -89,8 +86,8 @@ export default function AdminStudents() {
       fetchData();
 
     } catch (err) {
-      console.error("❌ CREATE STUDENT ERROR:", err);
-      console.error("❌ RESPONSE:", err?.response);
+      (void ["❌ CREATE STUDENT ERROR:",err], console.error("School operation event: AdminStudents.backup.jsx"));
+      (void ["❌ RESPONSE:",err?.response], console.error("School operation event: AdminStudents.backup.jsx"));
 
       alert(
         err?.response?.data?.message ||

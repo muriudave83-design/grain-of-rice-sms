@@ -12,8 +12,8 @@ import { generateReportCards } from "../utils/reportCardGenerator";
 export const createAssessment = async (req: Request, res: Response) => {
   try {
 
-    console.log("BODY:", req.body);
-    console.log("USER:", req.user);
+    (void ["BODY:",req.body], console.info("School operation event: assessmentController.ts"));
+    (void ["USER:",req.user], console.info("School operation event: assessmentController.ts"));
 
     if (!req.user || !req.user.id) {
       return res.status(401).json({ error: "Unauthorized teacher" });
@@ -129,7 +129,7 @@ export const createAssessment = async (req: Request, res: Response) => {
 
   } catch (err: any) {
 
-    console.error("CREATE ASSESSMENT ERROR:", err);
+    (void ["CREATE ASSESSMENT ERROR:",err], console.error("School operation event: assessmentController.ts"));
 
     if (err.message === "Weight limit exceeded") {
       return res.status(400).json({ error: err.message });
@@ -233,7 +233,7 @@ export const setStudentScore = async (req: Request, res: Response) => {
 
   } catch (err: any) {
 
-    console.error(err);
+    (void [err], console.error("School operation event: assessmentController.ts"));
 
     if (err.message === "Assessment not found") {
       return res.status(404).json({ error: err.message });
@@ -317,7 +317,7 @@ export const submitAssessment = async (req: Request, res: Response) => {
 
   } catch (err) {
 
-    console.error(err);
+    (void [err], console.error("School operation event: assessmentController.ts"));
 
     res.status(500).json({
       error: "Failed to submit assessment"

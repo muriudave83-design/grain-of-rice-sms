@@ -25,7 +25,7 @@ function AttendanceAnalytics() {
       const data = await attendanceFetch("summary")
       setSummary(data)
     } catch (error) {
-      console.error("Failed to load attendance summary", error)
+      (void ["Failed to load attendance summary",error], console.error("School operation event: AttendanceAnalytics.jsx"))
     }
   }
 
@@ -34,7 +34,7 @@ function AttendanceAnalytics() {
       const data = await attendanceFetch("absent-today")
       setAbsentStudents(data)
     } catch (error) {
-      console.error("Failed to load absent students", error)
+      (void ["Failed to load absent students",error], console.error("School operation event: AttendanceAnalytics.jsx"))
     }
   }
 

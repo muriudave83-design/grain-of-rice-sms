@@ -103,10 +103,7 @@ export default function Reports() {
       ));
       return true;
     } catch (err) {
-      console.error(
-        "SAVE COMMENT ERROR:",
-        err.response?.data || err
-      );
+      (void ["SAVE COMMENT ERROR:",err.response?.data || err], console.error("School operation event: Reports.jsx"));
       if (!err?.response) {
         try {
           const refreshed = (await apiClient.get(`/teacher/report/${classId}?termId=${termId}`)).data;
@@ -122,7 +119,7 @@ export default function Reports() {
             ));
             return true;
           }
-        } catch (reconcileError) { console.error("Comment reconciliation failed", reconcileError); }
+        } catch (reconcileError) { (void ["Comment reconciliation failed",reconcileError], console.error("School operation event: Reports.jsx")); }
       }
       if (commentSaveEpochRef.current !== epoch) return false;
       const message = err?.response?.data?.message || err?.response?.data?.error || err?.message || "Failed to save comment";
@@ -272,7 +269,7 @@ export default function Reports() {
 
         setClasses(res.data);
       } catch (err) {
-        console.error(err);
+        (void [err], console.error("School operation event: Reports.jsx"));
         setTerms([]);
         setTermId(null);
         setError(
@@ -312,7 +309,7 @@ export default function Reports() {
           setTermId(classTerms[0].id);
         }
       } catch (err) {
-        console.error(err);
+        (void [err], console.error("School operation event: Reports.jsx"));
         setError(
           err?.response?.data?.error ||
             err?.response?.data?.message ||
@@ -336,28 +333,22 @@ export default function Reports() {
       setLoading(true);
       setError("");
 
-      console.log("🚀 GENERATE CLICKED", {
+      (void ["🚀 GENERATE CLICKED",{
         classId,
         termId,
-      });
+      }], console.info("School operation event: Reports.jsx"));
 
       const res = await apiClient.get(
         `/teacher/report/${classId}?termId=${termId}`
       );
 
-      console.log(
-        "📦 REPORT RESPONSE:",
-        JSON.stringify(res.data, null, 2)
-      );
+      (void ["📦 REPORT RESPONSE:",JSON.stringify(res.data, null, 2)], console.info("School operation event: Reports.jsx"));
 
       setReports(res.data);
       setSelectedStudentId("");
       hydrateCommentDrafts(res.data);
     } catch (err) {
-      console.error(
-        "❌ GENERATE REPORT ERROR:",
-        err.response?.data || err
-      );
+      (void ["❌ GENERATE REPORT ERROR:",err.response?.data || err], console.error("School operation event: Reports.jsx"));
 
       setError("Failed to generate reports");
     } finally {

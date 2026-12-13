@@ -142,7 +142,7 @@ export default function CreateAssessment() {
     }
 
     try {
-      console.log("SENDING CLEAN:", {
+      (void ["SENDING CLEAN:",{
         title: form.title,
         classId: parsedClassId,
         subjectId: parsedSubjectId,
@@ -150,7 +150,7 @@ export default function CreateAssessment() {
         termId: parsedTermId,
         maxScore: parsedMaxScore,
         type: form.type,
-      });
+      }], console.info("School operation event: CreateAssessment.jsx"));
 
       await api.post("/assessments", {
         title: form.title,

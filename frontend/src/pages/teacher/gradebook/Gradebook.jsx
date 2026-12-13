@@ -16,7 +16,7 @@ export default function Gradebook() {
 
       const res = await api.get("/gradebook?subjectId=1"); // ✅ FIXED
 
-      console.log("✅ Gradebook response:", res.data);
+      (void ["✅ Gradebook response:",res.data], console.info("School operation event: Gradebook.jsx"));
 
       // ✅ ALWAYS SAFE SHAPE
       setData({
@@ -28,7 +28,7 @@ export default function Gradebook() {
 
       setError(null);
     } catch (err) {
-      console.error("❌ Gradebook fetch error:", err);
+      (void ["❌ Gradebook fetch error:",err], console.error("School operation event: Gradebook.jsx"));
 
       // ✅ NEVER FAIL UI
       setData({
@@ -74,7 +74,7 @@ export default function Gradebook() {
 
       fetchGradebook();
     } catch (err) {
-      console.error("Save failed:", err);
+      (void ["Save failed:",err], console.error("School operation event: Gradebook.jsx"));
     } finally {
       setSaving((prev) => ({ ...prev, [key]: false }));
     }

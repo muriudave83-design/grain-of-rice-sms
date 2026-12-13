@@ -1,3 +1,5 @@
+import {historicalScope} from "../../services/historicalEnrollment.service";
+import {safeUserSelect} from "../../services/accountAccess.service";
 import { Request, Response } from "express";
 import { prisma } from "../../prisma/client";
 
@@ -7,9 +9,9 @@ export async function getClassAttendance(req: Request, res: Response) {
 
     // ✅ Get students WITH user
     const students = await prisma.student.findMany({
-      where: { classId },
+      where: Number(req.query.termId)?await historicalScope(prisma,classId,Number(req.query.termId)):{classId,isArchived:false,placementStatus:"ENROLLED"},
       include: {
-        user: true,
+        user: {select:safeUserSelect},
       },
     });
 
@@ -22,7 +24,7 @@ export async function getClassAttendance(req: Request, res: Response) {
 
     res.json(result);
   } catch (err) {
-    console.error("Error fetching class attendance:", err);
+    (void ["Error fetching class attendance:",err], console.error("School operation event: getClassAttendance.controller.ts"));
     res.status(500).json({ message: "Internal server error" });
   }
 }

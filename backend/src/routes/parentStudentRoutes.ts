@@ -18,7 +18,7 @@ router.post(
   authenticate,
   requireRole([Role.ADMIN]),
   async (req, res) => {
-    console.log("CREATE PARENT BODY:", req.body);
+    (void ["CREATE PARENT BODY:",req.body], console.info("School operation event: parentStudentRoutes.ts"));
 
     const { parentId, studentId } = req.body;
 
@@ -86,7 +86,7 @@ router.get(
 
       res.json(links);
     } catch (err) {
-      console.error("Parent students fetch error:", err);
+      (void ["Parent students fetch error:",err], console.error("School operation event: parentStudentRoutes.ts"));
       res.status(500).json({ message: "Internal server error" });
     }
   }
@@ -119,7 +119,7 @@ router.get(
 
       res.json(links);
     } catch (err) {
-      console.error("Admin fetch parent students error:", err);
+      (void ["Admin fetch parent students error:",err], console.error("School operation event: parentStudentRoutes.ts"));
       res.status(500).json({ message: "Internal server error" });
     }
   }

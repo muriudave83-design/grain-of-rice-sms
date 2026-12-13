@@ -1,3 +1,4 @@
+import {historicalStudentWhere, historicalScope} from "./historicalEnrollment.service";
 import { loadAuthoritativeReportResults } from "./authoritativeReport.service";
 
 export async function listAdminGradebookClasses(client: any) {
@@ -23,7 +24,7 @@ export async function getAdminGradebookOptions(client: any, classId: number) {
     }),
     client.term.findMany({
       where: { classId },
-      select: { id: true, name: true, academicYear: true, isActive: true, isLocked: true },
+      select: { id: true, name: true, academicYear: true, isActive: true, isLocked: true, startDate:true,endDate:true },
       orderBy: [{ academicYear: "desc" }, { startDate: "desc" }],
     }),
     client.teacherSubject.findMany({
@@ -66,13 +67,13 @@ export async function getAdminGradebook(client: any, teacherSubjectId: number, t
 
   const term = await client.term.findFirst({
     where: { id: termId, classId: teacherSubject.classId },
-    select: { id: true, name: true, academicYear: true, isActive: true, isLocked: true },
+    select: { id: true, name: true, academicYear: true, isActive: true, isLocked: true, startDate:true,endDate:true },
   });
   if (!term) return null;
 
   const [students, assignments] = await Promise.all([
     client.student.findMany({
-      where: { classId: teacherSubject.classId, isArchived: false },
+      where: historicalStudentWhere(teacherSubject.classId, term),
       select: { id: true, admissionNo: true, firstName: true, lastName: true },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
     }),
@@ -89,7 +90,7 @@ export async function getAdminGradebook(client: any, teacherSubjectId: number, t
         gradeContributionReviewedAt: true,
         position: true,
         scores: {
-          where: { student: { classId: teacherSubject.classId, isArchived: false } },
+          where: { student: historicalStudentWhere(teacherSubject.classId, term) },
           select: { id: true, studentId: true, assignmentId: true, score: true, maxPoints: true },
         },
       },
@@ -220,12 +221,9 @@ export async function getReportPrintingApprovalOverview(client: any) {
   const relevantPairs = [...new Map(rows
     .filter((row: any) => row.gradeContributionStatus === "UNREVIEWED")
     .map((row: any) => [`${row.teacherSubject.classId}:${row.termId}`, { classId: row.teacherSubject.classId, termId: row.termId, className: row.teacherSubject.class.name, term: row.term }])).values()];
-  const students = await client.student.findMany({
-    where: { classId: { in: relevantPairs.map((pair: any) => pair.classId) }, isArchived: false },
-    select: { id: true, classId: true },
-  });
   const readiness = await Promise.all(relevantPairs.map(async (pair: any) => {
-    const studentIds = students.filter((student: any) => student.classId === pair.classId).map((student: any) => student.id);
+    const students=await client.student.findMany({where:await historicalScope(client,pair.classId,pair.termId),select:{id:true}});
+    const studentIds=students.map((student:any)=>student.id);
     const { resultsByStudent } = await loadAuthoritativeReportResults(client, { classId: pair.classId, termId: pair.termId, studentIds });
     const subjects = [...resultsByStudent.values()].flat();
     const reviewPending = rows.some((row: any) =>

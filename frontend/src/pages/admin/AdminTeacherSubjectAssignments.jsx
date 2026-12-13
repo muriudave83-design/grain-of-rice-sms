@@ -42,7 +42,7 @@ export default function AdminTeacherSubjectAssignments() {
       })
       .catch((err) => {
         if (cancelled) return;
-        console.error("Failed to load subjects configured for class", err);
+        (void ["Failed to load subjects configured for class",err], console.error("School operation event: AdminTeacherSubjectAssignments.jsx"));
         setClassSubjects([]);
         setSubjectsError(err?.message || "Failed to load subjects for this class");
       })
@@ -74,7 +74,7 @@ export default function AdminTeacherSubjectAssignments() {
       setHandoverAssignments(allAssignmentsRes.data || []);
       setHandovers(handoversRes.data || []);
     } catch (err) {
-      console.error("Failed to load data", err);
+      (void ["Failed to load data",err], console.error("School operation event: AdminTeacherSubjectAssignments.jsx"));
     } finally {
       setLoading(false);
     }
@@ -156,7 +156,7 @@ export default function AdminTeacherSubjectAssignments() {
       // ✅ ALWAYS refetch (prevents UI crash)
       await fetchData();
     } catch (err) {
-      console.error("Failed to assign teacher", err);
+      (void ["Failed to assign teacher",err], console.error("School operation event: AdminTeacherSubjectAssignments.jsx"));
       alert(err?.response?.data?.message || err?.message || "Failed to assign teacher");
     }
   }
@@ -169,7 +169,7 @@ export default function AdminTeacherSubjectAssignments() {
       alert(response.data?.message || "Teacher assignment ended successfully.");
       await fetchData();
     } catch (err) {
-      console.error("Failed to end assignment", err);
+      (void ["Failed to end assignment",err], console.error("School operation event: AdminTeacherSubjectAssignments.jsx"));
       alert(err?.response?.data?.message || err?.message || "Failed to end teacher assignment");
     }
   }
@@ -180,7 +180,7 @@ export default function AdminTeacherSubjectAssignments() {
       alert(response.data?.message || "Teacher assignment reactivated.");
       await fetchData();
     } catch (err) {
-      console.error("Failed to reactivate assignment", err);
+      (void ["Failed to reactivate assignment",err], console.error("School operation event: AdminTeacherSubjectAssignments.jsx"));
       alert(err?.response?.data?.message || err?.message || "Failed to reactivate teacher assignment");
     }
   }

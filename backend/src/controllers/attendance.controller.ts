@@ -30,10 +30,7 @@ export class AttendanceController {
 
       return res.json(session);
     } catch (error: unknown) {
-      console.error(
-        "submitSession error:",
-        error
-      );
+      (void ["submitSession error:",error], console.error("School operation event: attendance.controller.ts"));
 
       const err =
         error as {
@@ -84,12 +81,13 @@ export const getAttendanceReport = async (
       return res.status(400).json({ message: "Invalid class or date range" });
     }
 
+    let historicalTeacherOnly=false;
     if (req.user?.role === Role.TEACHER) {
       const assignment = await prisma.teacherSubject.findFirst({
         where: { teacherId: req.user.id, classId: requestedClassId, isActive: true, class: { isArchived: false } },
         select: { id: true },
       });
-      if (!assignment) return res.status(403).json({ message: "You are not assigned to this class" });
+      if (!assignment) historicalTeacherOnly=true;
     }
 
     const schoolClass = await prisma.class.findFirst({
@@ -102,6 +100,7 @@ export const getAttendanceReport = async (
       await prisma.attendanceSession.findMany({
         where: {
           classId: requestedClassId,
+          ...(historicalTeacherOnly?{teacherId:req.user!.id}:{}),
           date: {
             gte: start,
             lte: end,
@@ -155,7 +154,7 @@ export const getAttendanceReport = async (
               attendanceSessionId: {
                 in: sessionIds,
               },
-              student: { isArchived: false, classId: requestedClassId },
+
             },
             include: {
               student: true,
@@ -219,10 +218,7 @@ export const getAttendanceReport = async (
       summary,
     });
   } catch (error: unknown) {
-    console.error(
-      "REPORT ERROR:",
-      error
-    );
+    (void ["REPORT ERROR:",error], console.error("School operation event: attendance.controller.ts"));
 
     const err =
       error as {
@@ -308,10 +304,7 @@ export const getStudentAttendanceSummary =
           : draftDays > 0 ? "DRAFT_ONLY" : totalDays > 0 ? "FINALIZED_INCOMPLETE" : "NO_DATA",
       });
     } catch (error: unknown) {
-      console.error(
-        "getStudentAttendanceSummary error:",
-        error
-      );
+      (void ["getStudentAttendanceSummary error:",error], console.error("School operation event: attendance.controller.ts"));
 
       return res.status(500).json({
         message:
@@ -391,10 +384,7 @@ export const getParentAttendance = async (
 
     return res.json(entries);
   } catch (error: unknown) {
-    console.error(
-      "getParentAttendance error:",
-      error
-    );
+    (void ["getParentAttendance error:",error], console.error("School operation event: attendance.controller.ts"));
 
     return res.status(500).json({
       message:
@@ -457,10 +447,7 @@ export const getStudentAbsenceCount = async (
       totalAbsent: absentCount,
     });
   } catch (error: unknown) {
-    console.error(
-      "ABSENCE COUNT ERROR:",
-      error
-    );
+    (void ["ABSENCE COUNT ERROR:",error], console.error("School operation event: attendance.controller.ts"));
 
     const err =
       error as {

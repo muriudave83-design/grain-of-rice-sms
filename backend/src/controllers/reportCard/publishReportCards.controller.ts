@@ -115,7 +115,7 @@ export async function publishReportCards(req: Request, res: Response) {
       publishedCount: result,
     });
   } catch (error) {
-    console.error("publishReportCards error:", error);
+    (void ["publishReportCards error:",error], console.error("School operation event: publishReportCards.controller.ts"));
 
     return res.status(500).json({
       message: "Failed to publish report cards",
