@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import test from "node:test";
+import { hasConfirmedAttendance } from "./reportCardPresentation.js";
 
 /* global process */
 
@@ -26,6 +27,18 @@ test("administrator and parent report cards expose only the three official atten
     assert.doesNotMatch(source, /Attendance Rate|draft attendance|incomplete submitted|Days Absent/);
     assert.ok(source.indexOf("Present") < source.indexOf("Absent") && source.indexOf("Absent") < source.indexOf("Late"));
   }
+});
+
+test("report cards say attendance is not finalized instead of showing zeros", () => {
+  for (const attendanceState of ["NO_DATA", "DRAFT_ONLY", "FINALIZED_INCOMPLETE", undefined]) {
+    assert.equal(hasConfirmedAttendance({ attendanceState, present: 0, absent: 0, late: 0 }), false);
+  }
+  for (const attendanceState of ["FINALIZED", "PARTIALLY_FINALIZED"]) assert.equal(hasConfirmedAttendance({ attendanceState }), true);
+  assert.equal(hasConfirmedAttendance(null), false);
+  for (const page of ["components/report-cards/TeacherReportCardSheet.jsx", "pages/parent/report-cards/ParentReportCardView.jsx", "pages/student/StudentPortal.jsx"]) {
+    assert.match(read(`src/${page}`), /hasConfirmedAttendance\((?:student|reportCard|card)\)[\s\S]*ATTENDANCE_NOT_FINALIZED\}/);
+  }
+  assert.match(read("src/pages/student/StudentReportCardView.jsx"), /!studentData\.attendance\?\.hasCompleteFinalizedDays && [\s\S]*ATTENDANCE_NOT_FINALIZED/);
 });
 
 test("student and parent views expose official versus draft attendance state", () => {

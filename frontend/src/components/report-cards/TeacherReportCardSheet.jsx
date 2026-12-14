@@ -1,7 +1,9 @@
 import {
+  ATTENDANCE_NOT_FINALIZED,
   displaySubjectComment,
   formatReportGrade,
   formatReportPercentage,
+  hasConfirmedAttendance,
 } from "../../utils/reportCardPresentation";
 
 export default function TeacherReportCardSheet({
@@ -126,9 +128,13 @@ export default function TeacherReportCardSheet({
 
       <div className="report-attendance mt-4 border-t pt-3">
         <h3 className="font-bold mb-2">Attendance</h3>
-        <p><strong>Present:</strong>{" "}{Number(student.present || 0)}</p>
-        <p><strong>Absent:</strong>{" "}{Number(student.absent || 0)}</p>
-        <p><strong>Late:</strong>{" "}{Number(student.late || 0)}</p>
+        {hasConfirmedAttendance(student) ? (
+          <>
+            <p><strong>Present:</strong>{" "}{Number(student.present || 0)}</p>
+            <p><strong>Absent:</strong>{" "}{Number(student.absent || 0)}</p>
+            <p><strong>Late:</strong>{" "}{Number(student.late || 0)}</p>
+          </>
+        ) : <p>{ATTENDANCE_NOT_FINALIZED}</p>}
       </div>
     </article>
   );

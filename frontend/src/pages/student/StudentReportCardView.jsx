@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../../services/apiClient";
 import { formatGrade } from "../../utils/grading";
+import { ATTENDANCE_NOT_FINALIZED } from "../../utils/reportCardPresentation";
 
 const statusText = (subject) => {
   if (subject.completenessState === "REVIEW_REQUIRED") return "Review required";
@@ -84,6 +85,7 @@ export default function StudentReportCardView() {
           </section>
           <section className="mt-6 rounded border border-slate-700 p-4" aria-labelledby="attendance-summary-heading">
             <h2 id="attendance-summary-heading" className="text-lg font-semibold">Attendance summary</h2>
+            {studentData && !studentData.attendance?.hasCompleteFinalizedDays && <p className="mt-2">{ATTENDANCE_NOT_FINALIZED}</p>}
             <dl className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
               <div><dt className="text-sm text-slate-400">Present</dt><dd className="text-xl font-semibold">{attendanceValue(studentData?.attendance, "present")}</dd></div>
               <div><dt className="text-sm text-slate-400">Absent</dt><dd className="text-xl font-semibold">{attendanceValue(studentData?.attendance, "absent")}</dd></div>

@@ -437,6 +437,7 @@ router.get(
       attendancePresent: attendance.present,
       attendanceAbsent: attendance.absent,
       attendanceLate: attendance.late,
+      attendanceState: attendance.state,
     });
   },
 );

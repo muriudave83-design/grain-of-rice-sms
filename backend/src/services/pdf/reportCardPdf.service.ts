@@ -194,11 +194,15 @@ export async function generateReportCardPdf(
      .fontSize(11)
      .text("ATTENDANCE", 50, 100);
 
-  doc.font("Helvetica")
-     .fontSize(10)
-     .text(`Present: ${attendance.present}`, 50, 130)
-     .text(`Absent: ${attendance.absent}`, 50, 145)
-     .text(`Late: ${attendance.late}`, 50, 160);
+  doc.font("Helvetica").fontSize(10);
+  if (attendance.hasCompleteFinalizedDays) {
+    doc.text(`Present: ${attendance.present}`, 50, 130)
+       .text(`Absent: ${attendance.absent}`, 50, 145)
+       .text(`Late: ${attendance.late}`, 50, 160);
+  } else {
+    // Zeros here would read as real totals.
+    doc.text("Attendance not yet finalized", 50, 130);
+  }
 
   // =========================
   // 9️⃣ FOOTER (PROFESSIONAL)

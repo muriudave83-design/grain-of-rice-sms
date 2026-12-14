@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import api from "@/services/apiClient";
 import { formatGrade, getLetterGrade } from "@/utils/grading";
+import { ATTENDANCE_NOT_FINALIZED, hasConfirmedAttendance } from "@/utils/reportCardPresentation";
 
 export default function ParentReportCardView() {
   const { studentId, termId } = useParams();
@@ -138,9 +139,13 @@ export default function ParentReportCardView() {
 
       <div className="mb-6 rounded border p-4">
         <h3 className="mb-2 font-medium">Attendance</h3>
-        <p><strong>Present:</strong> {reportCard.attendancePresent ?? "Not available"}</p>
-        <p><strong>Absent:</strong> {reportCard.attendanceAbsent ?? "Not available"}</p>
-        <p><strong>Late:</strong> {reportCard.attendanceLate ?? "Not available"}</p>
+        {hasConfirmedAttendance(reportCard) ? (
+          <>
+            <p><strong>Present:</strong> {reportCard.attendancePresent}</p>
+            <p><strong>Absent:</strong> {reportCard.attendanceAbsent}</p>
+            <p><strong>Late:</strong> {reportCard.attendanceLate}</p>
+          </>
+        ) : <p>{ATTENDANCE_NOT_FINALIZED}</p>}
       </div>
 
       {/* Teacher Comment */}

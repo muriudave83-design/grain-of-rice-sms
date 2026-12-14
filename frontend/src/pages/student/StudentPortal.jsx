@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, NavLink, useParams, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
 import api from "../../services/apiClient";
+import { ATTENDANCE_NOT_FINALIZED, hasConfirmedAttendance } from "../../utils/reportCardPresentation";
 import { useRead } from "./useRead";
 
 const percentage = (value) => value === null || value === undefined
@@ -259,6 +260,12 @@ export function StudentPublishedCard() {
               <tbody>{card.subjects.map((entry) => <tr key={entry.subjectId} className="border-b border-slate-200"><td className="py-2">{entry.subject.name}</td><td>{percentage(entry.finalScore)}</td><td>{entry.grade}</td></tr>)}</tbody>
             </table>
           </div>
+          <section>
+            <h3 className="font-semibold">Attendance</h3>
+            {hasConfirmedAttendance(card)
+              ? <p>Present: {card.attendancePresent}, Absent: {card.attendanceAbsent}, Late: {card.attendanceLate}</p>
+              : <p>{ATTENDANCE_NOT_FINALIZED}</p>}
+          </section>
           <button type="button" onClick={download} className="rounded bg-blue-700 px-4 py-2 text-white">Download PDF</button>
           {error && <p role="alert">{error}</p>}
         </>

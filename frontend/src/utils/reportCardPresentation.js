@@ -27,6 +27,13 @@ export function reportsForMode(reports, selectedStudentId, mode) {
   );
 }
 
+export const ATTENDANCE_NOT_FINALIZED = "Attendance not yet finalized";
+
+/** True once the school has submitted at least one full day. Until then zeros would read as real totals. */
+export function hasConfirmedAttendance(report) {
+  return ["FINALIZED", "PARTIALLY_FINALIZED"].includes(report?.attendanceState);
+}
+
 export function displaySubjectComment(comment) {
   return typeof comment === "string" && comment.trim() ? comment : "—";
 }
