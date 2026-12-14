@@ -428,6 +428,8 @@ export const getStudentAbsenceCount = async (
         where: {
           studentId: Number(studentId),
           session: {
+            // An unsubmitted register is not evidence of an absence.
+            status: AttendanceSessionStatus.SUBMITTED,
             date: {
               gte: start,
               lte: end,

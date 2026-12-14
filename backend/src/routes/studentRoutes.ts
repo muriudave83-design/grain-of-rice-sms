@@ -52,6 +52,11 @@ router.post(
 
       let { firstName, lastName, classId, admissionNo, dob, userId } = req.body;
 
+      // Attaching a login decides whose records it opens: administrators only.
+      if (userId && req.user!.role !== "ADMIN") {
+        return res.status(403).json({ message: "Only an administrator can attach a login to a pupil" });
+      }
+
       // ✅ Normalize types (CRITICAL FIX)
       classId = classId ? Number(classId) : null;
       userId = userId ? Number(userId) : null;
@@ -77,7 +82,7 @@ router.post(
         });
       }
 
-      if (!userId || isNaN(userId)) {
+      if (userId !== null && (!Number.isInteger(userId) || userId <= 0)) {
         return res.status(400).json({
           message: "Valid userId is required",
         });
@@ -104,14 +109,22 @@ router.post(
         }
       }
 
-      const existingUser = await prisma.user.findUnique({
-        where: { id: userId },
-      });
-
-      if (!existingUser) {
-        return res.status(400).json({
-          message: "User not found",
+      if (userId !== null) {
+        const existingUser = await prisma.user.findUnique({
+          where: { id: userId },
+          select: { role: true, student: { select: { id: true } } },
         });
+
+        if (!existingUser || existingUser.role !== "STUDENT") {
+          return res.status(400).json({
+            message: "User must exist and have STUDENT role",
+          });
+        }
+        if (existingUser.student) {
+          return res.status(409).json({
+            message: "User already linked to another student",
+          });
+        }
       }
 
       // ✅ Create student safely

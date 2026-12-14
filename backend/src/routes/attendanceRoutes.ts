@@ -240,11 +240,11 @@ router.get(
   })
 );
 
-// STUDENT ABSENCE COUNT (also usable by admin)
+// ABSENCE COUNT (administrators only: the pupil is chosen by the request)
 router.get(
   "/student-absence",
   authenticate,
-  requireRole([Role.STUDENT, Role.ADMIN]),
+  requireRole([Role.ADMIN]),
   asyncHandler(async (req, res) => {
     try {
       return await getStudentAbsenceCount(req, res);

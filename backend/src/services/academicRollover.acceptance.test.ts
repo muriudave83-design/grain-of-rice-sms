@@ -6,7 +6,7 @@ import {PrismaClient} from "@prisma/client";
 import {createRolloverFixture} from "./academicRollover.fixtures";
 import {previewRollover,executeRollover} from "./academicRollover.service";
 import {getAdminGradebook} from "./adminGradebook.service";
-const expected="postgresql://portal_test@127.0.0.1:55496/grain_rollover_acceptance_20261211";assert.match(process.env.DATABASE_URL??"",/^postgresql:\/\/portal_test@127\.0\.0\.1:55496\/grain_rollover_acceptance_20261211(?:_r\d+)?$/);process.env.JWT_SECRET=randomBytes(40).toString("hex");
+const expected="postgresql://portal_test@127.0.0.1:55496/grain_rollover_acceptance_20261211";assert.match(process.env.DATABASE_URL??"",/^postgresql:\/\/portal_test@127\.0\.0\.1:55496\/grain_rollover_acceptance_20261211(?:_r\d+)?$/);process.env.JWT_SECRET=randomBytes(40).toString("hex");process.env.ACADEMIC_ROLLOVER_ENABLED="true";
 const {app}=require("../server"),{prisma}=require("../prisma/client");const db=new PrismaClient();let f:any,server:any,base:string,adminToken:string,teacherToken:string,studentToken:string,completed:any,beforeHash:string;const evidence:any[]=[];
 const command=()=>randomUUID();
 async function req(path:string,token:string,body?:any){const r=await fetch(base+path,{method:body?"POST":"GET",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},...(body?{body:JSON.stringify(body)}:{})});return {status:r.status,data:await r.json()};}
