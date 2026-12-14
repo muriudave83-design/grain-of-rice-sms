@@ -1,3 +1,10 @@
+// The shared print rules hide the rest of the page but keep its space, which adds blank sheets. Remove the space too.
+const PRINT_ONLY_SLIPS = `@media print {
+  body:has(.slip-sheet) *:not(:has(.slip-sheet), .slip-sheet, .slip-sheet *) { display: none !important; }
+  body:has(.slip-sheet) *:has(.slip-sheet) { display: block !important; min-height: 0 !important; height: auto !important; margin: 0 !important; padding: 0 !important; border: 0 !important; overflow: visible !important; }
+  .slip-sheet { position: static !important; display: grid !important; grid-template-columns: 1fr 1fr; }
+}`;
+
 /** Printable sign-in slips. Passwords live only in the page's memory: they are never saved in the browser. */
 export default function StudentSlips({ slips, onClose }) {
   if (!slips?.length) return null;
@@ -15,7 +22,8 @@ export default function StudentSlips({ slips, onClose }) {
         <button type="button" onClick={() => window.print()} className="rounded bg-blue-600 px-4 py-2 text-sm text-white">Print slips</button>
         <button type="button" onClick={onClose} className="rounded border border-slate-400 bg-white px-4 py-2 text-sm">I have printed them, hide</button>
       </div>
-      <div className="print-area grid gap-3 sm:grid-cols-2">
+      <style>{PRINT_ONLY_SLIPS}</style>
+      <div className="print-area slip-sheet grid gap-3 sm:grid-cols-2">
         {slips.map((slip) => (
           <article key={slip.studentId} className="rounded border border-dashed border-slate-500 bg-white p-3 text-sm" style={{ breakInside: "avoid" }}>
             <p className="font-semibold">Grain of Rice Academy: my school records</p>

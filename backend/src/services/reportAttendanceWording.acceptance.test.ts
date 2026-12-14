@@ -22,7 +22,9 @@ const views = async () => ({
   pdf: pdfText((await request(`/api/report-cards/${card.id}/pdf`, token.me)).buffer),
   pupil: (await request(`/api/student-portal/report-cards/${room.term.id}`, token.me)).data,
   parent: (await request(`/api/report-cards/student/${me.id}/term/${room.term.id}`, token.parent)).data,
-  teacher: (await request(`/api/report-cards/teacher/${room.class.id}/${room.term.id}`, token.teacher)).data.find((entry: any) => entry.studentId === me.id),
+  // These two fill the printed class report cards.
+  teacher: (await request(`/api/teacher/report/${room.class.id}?termId=${room.term.id}`, token.teacher)).data.find((entry: any) => entry.studentId === me.id),
+  admin: (await request(`/api/admin/reports/classes/${room.class.id}/terms/${room.term.id}`, token.admin)).data.reports.find((entry: any) => entry.studentId === me.id),
 });
 
 before(async () => {
@@ -40,7 +42,7 @@ async function expectNotFinalized(state: string) {
   const seen = await views();
   assert.match(seen.pdf, /Attendance not yet finalized/);
   assert.doesNotMatch(seen.pdf, /Present:|Absent:|Late:/);
-  for (const view of [seen.pupil, seen.parent, seen.teacher]) assert.equal(view.attendanceState, state);
+  for (const view of [seen.pupil, seen.parent, seen.teacher, seen.admin]) assert.equal(view.attendanceState, state);
 }
 
 test("16a. with no registers at all, every report card says attendance is not yet finalized", () => expectNotFinalized("NO_DATA"));
@@ -56,5 +58,5 @@ test("16c. once a full day is submitted the real figures print", async () => {
   assert.match(seen.pdf, /Present: 1\nAbsent: 0\nLate: 0/);
   assert.doesNotMatch(seen.pdf, /not yet finalized/);
   for (const view of [seen.pupil, seen.parent]) assert.deepEqual([view.attendanceState, view.attendancePresent, view.attendanceAbsent, view.attendanceLate], ["FINALIZED", 1, 0, 0]);
-  assert.deepEqual([seen.teacher.attendanceState, seen.teacher.present, seen.teacher.absent], ["FINALIZED", 1, 0]);
+  for (const view of [seen.teacher, seen.admin]) assert.deepEqual([view.attendanceState, view.present, view.absent, view.late], ["FINALIZED", 1, 0, 0]);
 });

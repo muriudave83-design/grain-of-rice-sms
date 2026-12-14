@@ -1,57 +1,253 @@
-// Explicitly disposable local browser acceptance. No production configuration loaded.
-const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),{spawn,execFileSync}=require('node:child_process'),{randomBytes}=require('node:crypto');
-const root=path.resolve(__dirname,'../..'),evidence=path.join(root,'engineering-evidence');
-const expected='postgresql://portal_test@127.0.0.1:55496/grain_portal_acceptance_20261211';assert.equal(process.env.DATABASE_URL,expected);
-process.env.JWT_SECRET=randomBytes(40).toString('hex');require('ts-node/register/transpile-only');
-const {prisma}=require('../src/prisma/client'),{app}=require('../src/server'),{hashPassword}=require('../src/utils/password');
-let server,chrome,ws;const pending=new Map();let sequence=0;const results=[];let phase="setup";let currentRole=null;const responses=[];const sleep=ms=>new Promise(r=>setTimeout(r,ms));
-const send=(method,params={})=>new Promise((resolve,reject)=>{const id=++sequence;const timer=setTimeout(()=>{pending.delete(id);reject(new Error('Browser command timed out: '+method));},20000);pending.set(id,{resolve:x=>{clearTimeout(timer);resolve(x)},reject});ws.send(JSON.stringify({id,method,params}));});
-async function evaluate(expression){const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(r.exceptionDetails)throw new Error('Browser evaluation failed');return r.result?.value;}
-async function until(expression){for(let n=0;n<100;n++){if(await evaluate(expression))return;await sleep(100);}throw new Error('Expected browser state not reached');}
-async function screenshot(name){const r=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});fs.writeFileSync(path.join(evidence,name+'.png'),Buffer.from(r.data,'base64'));}
-async function fill(selector,value){await evaluate(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});if(!el)throw new Error('Missing form field');const proto=el.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${JSON.stringify(value)});el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);}
-async function navigate(url){await send('Page.navigate',{url});await until('document.readyState === "complete"');}
-async function login(email,password,route){if(currentRole){await navigate('http://localhost:5173'+(currentRole==='ADMIN'?'/dashboard/admin':'/student/dashboard'));await until(`[...document.querySelectorAll('button')].some(b=>/^(Sign out|Logout|Log out)$/i.test(b.textContent.trim()))`);await evaluate(`[...document.querySelectorAll('button')].find(b=>/^(Sign out|Logout|Log out)$/i.test(b.textContent.trim())).click()`);await until('location.pathname==="/login"');}await navigate('http://localhost:5173/login');await until('!!document.querySelector("input[type=email]")');await fill('input[type=email]',email);await fill('input[type=password]',password);await evaluate('document.querySelector("form").requestSubmit()');await until(`location.pathname===${JSON.stringify(route)} || (${JSON.stringify(route)} === "/admin" && location.pathname.startsWith("/dashboard/admin"))`);currentRole=route==="/admin"?"ADMIN":"STUDENT";}
-(async()=>{
- const identity=await prisma.$queryRawUnsafe("SELECT system_identifier::text AS cluster FROM pg_control_system()");assert.equal(identity[0].cluster,'7717883036705926092');
- await prisma.authThrottle.deleteMany(); // Only this identity-verified disposable test database.
- const suffix=Date.now(),secret=randomBytes(24).toString('base64url'),hash=await hashPassword(secret);
- const admin=await prisma.user.create({data:{name:'Synthetic Browser Administrator',email:`browser-admin-${suffix}@example.invalid`,password:hash,role:'ADMIN',mustChangePassword:false}});
- // Dedicated synthetic publication fixture: prior API tests deliberately withdraw releases.
- // Do not weaken withdrawal protection or overwrite those preserved snapshots.
- const schoolClass=await prisma.class.create({data:{name:`Synthetic Browser Class ${suffix}`}});
- const subject=await prisma.subject.create({data:{name:`Synthetic Browser Mathematics ${suffix}`}});
- await prisma.classSubject.create({data:{classId:schoolClass.id,subjectId:subject.id}});
- const teacher=await prisma.user.create({data:{name:'Synthetic Browser Teacher',email:`browser-teacher-${suffix}@example.invalid`,password:hash,role:'TEACHER',mustChangePassword:false}});
- const grant=await prisma.teacherSubject.create({data:{classId:schoolClass.id,subjectId:subject.id,teacherId:teacher.id}});
- const term=await prisma.term.create({data:{classId:schoolClass.id,name:'Term 3',academicYear:'2026',startDate:new Date('2026-09-01'),endDate:new Date('2026-12-01')}});
- const user=await prisma.user.create({data:{name:'Synthetic Browser Student',email:`browser-student-${suffix}@example.invalid`,password:hash,role:'STUDENT',mustChangePassword:false}});
- const student=await prisma.student.create({data:{firstName:'Synthetic',lastName:'Browser Student',admissionNo:`BS-${suffix}`,classId:schoolClass.id,userId:user.id}});student.user=user;
- const assignment=await prisma.assignment.create({data:{title:'Synthetic released browser assignment',teacherSubjectId:grant.id,termId:term.id,maxPoints:100}});
- await prisma.score.create({data:{studentId:student.id,assignmentId:assignment.id,score:70,maxPoints:100}});
- await prisma.grade.create({data:{studentId:student.id,subjectId:subject.id,termId:term.id,total:70,average:70}});
- await prisma.reportCard.create({data:{studentId:student.id,classId:schoolClass.id,termId:term.id,total:70,average:70,status:'PUBLISHED',publishedAt:new Date(),subjects:{create:{subjectId:subject.id,total:70,average:70}}}});
- await require('../src/services/studentPortal.service').releaseSubject(prisma,{id:admin.id,role:'ADMIN'},{termId:term.id,subjectId:subject.id,confirmation:'RELEASE RESULTS'});
- const unlinked=await prisma.student.create({data:{firstName:'Synthetic',lastName:'Browser Admission',admissionNo:`BROWSER-${suffix}`,classId:student.classId}});
- server=await new Promise(resolve=>{const s=app.listen(55500,'127.0.0.1',()=>resolve(s));});
- const profile=path.join(evidence,'browser-profile-'+suffix);const log=fs.openSync(path.join(evidence,'browser-process.log'),'a');
- chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--remote-debugging-port=55502','--remote-debugging-address=127.0.0.1','--user-data-dir='+profile,'--no-first-run','--no-default-browser-check','--disable-background-networking','--disable-sync','--disable-extensions','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1','about:blank'],{stdio:['ignore',log,log],windowsHide:true});
- let tab;for(let i=0;i<100;i++){try{tab=await(await fetch('http://127.0.0.1:55502/json/new?about:blank',{method:'PUT'})).json();break;}catch{await sleep(100);}}assert.ok(tab);
- ws=new WebSocket(tab.webSocketDebuggerUrl);await new Promise((resolve,reject)=>{ws.addEventListener('open',resolve,{once:true});ws.addEventListener('error',reject,{once:true});});
- ws.addEventListener('message',event=>{const m=JSON.parse(event.data);if(m.id){const p=pending.get(m.id);if(p){pending.delete(m.id);m.error?p.reject(new Error(m.error.message)):p.resolve(m.result);}}if(m.method==='Network.responseReceived'){try{const u=new URL(m.params.response.url);if(u.pathname.startsWith('/api/'))responses.push({path:u.pathname,status:m.params.response.status});}catch{}}if(m.method==='Fetch.requestPaused'){const u=new URL(m.params.request.url);void send(['localhost','127.0.0.1'].includes(u.hostname)?'Fetch.continueRequest':'Fetch.failRequest',{requestId:m.params.requestId,...(!['localhost','127.0.0.1'].includes(u.hostname)?{errorReason:'BlockedByClient'}:{})}).catch(()=>{});}});
- await send('Page.enable');await send('Network.enable');await send('Runtime.enable');await send('Fetch.enable',{patterns:[{urlPattern:'http*'}]});
- await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await login(student.user.email,secret,'/student/dashboard');await until('document.body.innerText.includes("Academic history")');await screenshot('student-dashboard-mobile');results.push('Student login/dashboard and historical terms PASS');
- await evaluate(`document.querySelector('a[href="/student/grades"]').click()`);await until('document.body.innerText.includes("Official subject percentage: 70%")');assert.equal(await evaluate(`getComputedStyle(document.querySelector('main')).backgroundColor`),'rgb(255, 255, 255)');await screenshot('student-grades-mobile');results.push('My Grades official result, released assignment marks and narrow-screen rendering PASS');
- await evaluate(`document.querySelector('a[href="/student/report-cards"]').click()`);await until('document.body.innerText.includes("View report card")');await evaluate('[...document.querySelectorAll("a")].find(a=>a.textContent.includes("View report card")).click()');await until('document.body.innerText.includes("Download published PDF")');await screenshot('student-published-card-mobile');results.push('Published report list -> detail navigation PASS');
- await navigate('http://localhost:5173/dashboard/admin/student-access');await until('document.body.innerText.includes("Access restricted")');results.push('Student cannot open administrator account workflow PASS');
- phase='administrator login';await login(admin.email,secret,'/admin');phase='administrator result release';await navigate('http://localhost:5173/release-results');await until('document.body.innerText.includes("Load authorized choices")');await evaluate(`[...document.querySelectorAll('button')].find(b=>b.textContent==='Load authorized choices').click()`);
- const card=await prisma.reportCard.findFirstOrThrow({where:{studentId:student.id,status:'PUBLISHED'},include:{subjects:true},orderBy:{id:'desc'}});
- await until(`document.querySelectorAll('select')[0]?.options.length>1`);await fill('select',String(card.classId));await until(`document.querySelectorAll('select')[2]?.options.length>1`);
- await evaluate(`(()=>{const values=[${JSON.stringify(String(card.termId))},${JSON.stringify(String(card.subjects[0].subjectId))}];[1,2].forEach((index,i)=>{const el=document.querySelectorAll('select')[index];Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,values[i]);el.dispatchEvent(new Event('change',{bubbles:true}));});})()`);await fill('input', 'RELEASE RESULTS');await evaluate('document.querySelector("form").requestSubmit()');await until('document.body.innerText.includes("already released")');await screenshot('administrator-release-results-mobile');results.push('Administrator authorized subject/term release UI and duplicate-safe confirmation PASS');
- phase='administrator accounts';await navigate('http://localhost:5173/dashboard/admin/student-access');await until('document.body.innerText.includes("Synthetic Browser Administrator")');await screenshot('administrator-account-status-mobile');
- phase='administrator provisioning';await fill('select',String(unlinked.id));await fill('input[type=email]',`activated-browser-${suffix}@example.invalid`);await evaluate('document.querySelector("form").requestSubmit()');await until(`!!document.querySelector('a[href*="/account-access#token="]')`);const activation=await evaluate(`document.querySelector('a[href*="/account-access#token="]').href`);assert.ok(activation.startsWith('http://localhost:5173/account-access#token='));results.push('Administrator provisions an unlinked student and receives private expiring link PASS');
- phase="activation form";await navigate(activation);await until('document.querySelectorAll("input[type=password]").length===2');const chosen=randomBytes(24).toString('base64url');await fill('input[type=password]',chosen);await evaluate(`(()=>{const el=document.querySelectorAll('input[type=password]')[1];Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,${JSON.stringify(chosen)});el.dispatchEvent(new Event('input',{bubbles:true}));})()`);await evaluate('document.querySelector("form").requestSubmit()');await until('document.body.innerText.includes("Password saved")');assert.equal(await evaluate('location.hash'),'');await screenshot('account-activation-complete');results.push('Browser activation sets individual password and removes token from address bar PASS');
- phase="activated student login";await login(`activated-browser-${suffix}@example.invalid`,chosen,'/student/dashboard');await until('document.body.innerText.includes("No results have been released yet")');results.push('Newly activated student signs in; honest unreleased-results empty state PASS');
- fs.writeFileSync(path.join(evidence,'browser-results.json'),JSON.stringify({result:'PASS',checks:results,backend:'127.0.0.1:55500',frontend:'localhost:5173',viewport:'390x844',externalPageRequestsBlocked:true,productionData:false},null,2));console.log('BROWSER_PASS',results.length);
-})().catch(async e=>{let currentPath;try{currentPath=await evaluate("location.pathname");if(!await evaluate(`!!document.querySelector('a[href*="/account-access#token="]')`))await screenshot("browser-failure");}catch{}fs.writeFileSync(path.join(evidence,'browser-results.json'),JSON.stringify({result:'FAIL',phase,currentPath,responses:responses.slice(-10),completed:results,error:e.message},null,2));console.error('BROWSER_FAIL',phase,e.message);process.exitCode=1;}).finally(async()=>{if(ws?.readyState===1){try{await send('Browser.close');}catch{}ws.close();}if(chrome&&!chrome.killed){try{execFileSync('taskkill',['/PID',String(chrome.pid),'/T','/F'],{stdio:'ignore'});}catch{}}if(server){server.closeAllConnections?.();await new Promise(resolve=>server.close(resolve));}await prisma.$disconnect();});
+// Browser check of the pupil portal and the administrator pages, at phone and computer size.
+// Made-up people in a disposable local database only. Needs a frontend build made with
+// VITE_API_URL=http://127.0.0.1:55500/api.
+// Usage: DATABASE_URL=... FRONTEND_DIST=<build folder> SHOTS=<output folder> node --experimental-websocket scripts/student-portal-browser.cjs
+const assert = require("node:assert/strict"), fs = require("node:fs"), path = require("node:path"), http = require("node:http");
+const { spawn, execFileSync } = require("node:child_process"), { randomBytes } = require("node:crypto");
+assert.match(process.env.DATABASE_URL ?? "", /^postgresql:\/\/portal_test@127\.0\.0\.1:55496\/grain_portal_build_20261214_browser\w*$/);
+const dist = path.resolve(process.env.FRONTEND_DIST), shots = path.resolve(process.env.SHOTS);
+fs.mkdirSync(shots, { recursive: true });
+process.env.JWT_SECRET = randomBytes(40).toString("hex");
+require("ts-node/register/transpile-only");
+const { prisma } = require("../src/prisma/client"), { app } = require("../src/server"), { hashPassword } = require("../src/utils/password");
+
+const SITE = "http://localhost:5173";
+const SIZES = { phone: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, computer: { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false } };
+const pending = new Map(), problems = [], passed = [], pages = [], wide = [];
+let sequence = 0, ws, chrome, api, site, where = "start", size = "phone";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const send = (method, params = {}) => new Promise((resolve, reject) => {
+  const id = ++sequence, timer = setTimeout(() => { pending.delete(id); reject(new Error(`Timed out: ${method}`)); }, 30000);
+  pending.set(id, { resolve: (value) => { clearTimeout(timer); resolve(value); }, reject });
+  ws.send(JSON.stringify({ id, method, params }));
+});
+async function run(expression) {
+  const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+  if (result.exceptionDetails) throw new Error(`Page script failed: ${result.exceptionDetails.exception?.description ?? expression}`);
+  return result.result?.value;
+}
+async function until(expression, note = expression) {
+  for (let tries = 0; tries < 120; tries++) { if (await run(expression).catch(() => false)) return; await sleep(100); }
+  throw new Error(`Not reached at ${where} (${size}): ${note}`);
+}
+const text = () => run("document.body.innerText");
+const shows = (words) => until(`document.body.innerText.includes(${JSON.stringify(words)})`, `"${words}" on screen`);
+const setSize = async (name) => { size = name; await send("Emulation.setDeviceMetricsOverride", SIZES[name]); };
+async function shot(name, full = true) {
+  const height = full ? Math.min(await run("Math.max(document.documentElement.scrollHeight, innerHeight)"), 4000) : SIZES[size].height;
+  const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: SIZES[size].width, height, scale: 1 } });
+  fs.writeFileSync(path.join(shots, `${name}-${size}.png`), Buffer.from(data, "base64"));
+}
+async function open(address) {
+  where = address;
+  await send("Page.navigate", { url: SITE + address });
+  await until('document.readyState === "complete" && document.querySelector("#root")?.childElementCount > 0');
+  await sleep(700);
+}
+const fill = (selector, value) => run(`(()=>{const el=document.querySelector(${JSON.stringify(selector)});const proto=el.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;Object.getOwnPropertyDescriptor(proto,'value').set.call(el,${JSON.stringify(String(value))});el.dispatchEvent(new Event(el.tagName==='SELECT'?'change':'input',{bubbles:true}));})()`);
+const click = (label, within = "document") => run(`(()=>{const el=[...${within}.querySelectorAll('button,a')].find(b=>b.textContent.trim().startsWith(${JSON.stringify(label)}));if(!el)throw new Error('No button: '+${JSON.stringify(label)});el.click();})()`);
+async function login(identifier, password, home) {
+  await open("/login");
+  await run("localStorage.clear();sessionStorage.clear()");
+  await open("/login");
+  await fill("#identifier", identifier);
+  await fill("input[type=password]", password);
+  await run('document.querySelector("form").requestSubmit()');
+  if (home) await until(`location.pathname.startsWith(${JSON.stringify(home)})`);
+}
+async function checkWidth(strict) {
+  const over = (await run("document.documentElement.scrollWidth")) - SIZES[size].width;
+  if (over > 1) (strict ? problems : wide).push(`${where} (${size}) is ${over}px wider than the screen`);
+}
+
+async function seed() {
+  const password = randomBytes(18).toString("base64url"), hash = await hashPassword(password);
+  const person = (name, role) => prisma.user.create({ data: { name, email: `${role.toLowerCase()}@example.invalid`, password: hash, role, mustChangePassword: false } });
+  const [admin, teacher, parent] = [await person("Sample Administrator", "ADMIN"), await person("Sample Teacher", "TEACHER"), await person("Sample Parent", "PARENT")];
+  const room = await prisma.class.create({ data: { name: "Sample Grade 5" } });
+  const term = await prisma.term.create({ data: { classId: room.id, name: "Term 3", academicYear: "2026", startDate: new Date("2026-08-31"), endDate: new Date("2026-12-18") } });
+  await prisma.term.create({ data: { classId: room.id, name: "Term 2", academicYear: "2026", startDate: new Date("2026-05-04"), endDate: new Date("2026-08-07"), isActive: false, isLocked: true } });
+  const work = [];
+  for (const name of ["English", "Kiswahili", "Mathematics", "Science"]) {
+    const subject = await prisma.subject.create({ data: { name } });
+    await prisma.classSubject.create({ data: { classId: room.id, subjectId: subject.id } });
+    const grant = await prisma.teacherSubject.create({ data: { classId: room.id, subjectId: subject.id, teacherId: teacher.id } });
+    for (const [title, maxPoints] of [["Opening test", 20], ["Midterm exam", 50], ["End of term exam", 80]]) work.push(await prisma.assignment.create({ data: { title: `${title}`, teacherSubjectId: grant.id, termId: term.id, maxPoints } }));
+  }
+  const pupils = [];
+  for (const [index, name] of ["Amani", "Baraka", "Chebet", "Dalila", "Ekai", "Faraja"].entries()) {
+    const pupil = await prisma.student.create({ data: { firstName: name, lastName: "Sample", admissionNo: `TEST/${String(index + 1).padStart(3, "0")}`, classId: room.id } });
+    await prisma.studentClassEnrollment.create({ data: { studentId: pupil.id, classId: room.id, classNameSnapshot: room.name, status: "CURRENT", startedAt: new Date("2026-01-05"), source: "SYNTHETIC" } });
+    // The last pupil has no mark in the last exam, so that pupil must be left out of publishing.
+    for (const [item, entry] of work.entries()) if (!(index === 5 && item === 11)) await prisma.score.create({ data: { studentId: pupil.id, assignmentId: entry.id, score: Math.round(entry.maxPoints * (0.62 + ((index * 7 + item * 5) % 35) / 100)), maxPoints: entry.maxPoints } });
+    pupils.push(pupil);
+  }
+  await prisma.parent.create({ data: { name: "Sample Parent", userId: parent.id, students: { create: { studentId: pupils[0].id } } } });
+  const register = (date, status, morning, afternoon) => prisma.attendanceSession.create({ data: { classId: room.id, teacherId: teacher.id, termId: term.id, date: new Date(date), status, entries: { create: pupils.flatMap((pupil) => [{ studentId: pupil.id, period: "MORNING", status: morning }, { studentId: pupil.id, period: "AFTERNOON", status: afternoon }]) } } });
+  return { admin, teacher, parent, password, room, term, pupils, register };
+}
+
+async function main() {
+  const [identity] = await prisma.$queryRawUnsafe("SELECT system_identifier::text AS cluster FROM pg_control_system()");
+  assert.equal(identity.cluster, "7717883036705926092");
+  assert.equal(await prisma.user.count(), 0, "Use a fresh disposable database");
+  for (let round = 0; round < 3; round++) await Promise.allSettled(Array.from({ length: 40 }, () => prisma.user.count()));
+  const data = await seed();
+  api = await new Promise((resolve) => { const server = app.listen(55500, "127.0.0.1", () => resolve(server)); });
+  const types = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+  site = http.createServer((req, res) => {
+    const wanted = path.join(dist, decodeURIComponent(new URL(req.url, SITE).pathname));
+    const file = wanted.startsWith(dist) && fs.existsSync(wanted) && fs.statSync(wanted).isFile() ? wanted : path.join(dist, "index.html");
+    res.setHeader("Content-Type", types[path.extname(file)] ?? "application/octet-stream");
+    fs.createReadStream(file).pipe(res);
+  });
+  await new Promise((resolve, reject) => site.once("error", reject).listen(5173, "localhost", resolve));
+  const profile = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "portal-browser-"));
+  chrome = spawn("C:/Program Files/Google/Chrome/Application/chrome.exe", ["--headless=new", "--remote-debugging-port=55502", "--remote-debugging-address=127.0.0.1", `--user-data-dir=${profile}`, "--no-first-run", "--no-default-browser-check", "--disable-background-networking", "--disable-sync", "--disable-extensions", "--disable-component-update", "--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost, EXCLUDE 127.0.0.1", "about:blank"], { stdio: "ignore", windowsHide: true });
+  let tab;
+  for (let tries = 0; tries < 100 && !tab; tries++) tab = await fetch("http://127.0.0.1:55502/json/new?about:blank", { method: "PUT" }).then((res) => res.json()).catch(() => sleep(100));
+  ws = new WebSocket(tab.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => { ws.addEventListener("open", resolve, { once: true }); ws.addEventListener("error", reject, { once: true }); });
+  ws.addEventListener("message", (event) => {
+    const message = JSON.parse(event.data);
+    if (message.id) { const entry = pending.get(message.id); pending.delete(message.id); if (entry) message.error ? entry.reject(new Error(message.error.message)) : entry.resolve(message.result); }
+    if (message.method === "Page.javascriptDialogOpening") void send("Page.handleJavaScriptDialog", { accept: true });
+    if (message.method === "Runtime.exceptionThrown") problems.push(`${where} (${size}) script error: ${message.params.exceptionDetails.exception?.description?.split("\n")[0]}`);
+    if (message.method === "Network.responseReceived") { const { url, status } = message.params.response; if (url.includes(":55500/") && status >= 400) problems.push(`${where} (${size}) ${status} from ${new URL(url).pathname}`); }
+  });
+  for (const area of ["Page", "Network", "Runtime"]) await send(`${area}.enable`);
+  const both = async (address, name, check, strict = true) => {
+    for (const each of Object.keys(SIZES)) {
+      await setSize(each); await open(address);
+      if (check) await check();
+      assert.ok((await text()).trim().length > 20, `${address} is blank`);
+      await checkWidth(strict); if (name) await shot(name);
+    }
+    pages.push(address);
+  };
+
+  const printedCards = async (address, name, words) => {
+    await setSize("computer"); await open(address);
+    await until(`document.querySelectorAll('select')[0]?.options.length>1`);
+    await fill("select", data.room.id);
+    await until(`[...document.querySelectorAll('select')[1].options].some(o=>o.value===${JSON.stringify(String(data.term.id))})`);
+    await run(`(()=>{const el=document.querySelectorAll('select')[1];Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(el,${JSON.stringify(String(data.term.id))});el.dispatchEvent(new Event('change',{bubbles:true}));})()`);
+    await sleep(300); await click("Generate Class Reports"); await shows(words);
+    assert.equal(await run(`[...document.querySelectorAll('.report-attendance')].filter(e=>e.innerText.includes(${JSON.stringify(words)})).length`), 6);
+    await shot(name);
+    fs.writeFileSync(path.join(shots, `${name}-printed.pdf`), Buffer.from((await send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true })).data, "base64"));
+  };
+
+  await both("/login", "01-sign-in", () => shows("Email or admission number"));
+  await setSize("computer");
+  await login(data.admin.email, data.password, "/dashboard/admin");
+  passed.push("Administrator signs in by email");
+
+  // Pupil accounts, through the real buttons.
+  await open("/dashboard/admin/student-access");
+  await shows("Sample Grade 5 (0 of 6");
+  await fill("main select, select", data.room.id);
+  await shows("Create accounts for the 6 pupils without one");
+  await shot("02-accounts-before");
+  await click("Create accounts for the 6");
+  await shows("6 sign-in slips");
+  await shows("Every pupil has an account");
+  await shot("03-slips");
+  await setSize("phone"); await sleep(300); await checkWidth(false); await shot("03-slips"); await setSize("computer");
+  const slips = await run(`[...document.querySelectorAll('article')].map(a=>[...a.querySelectorAll('strong')].map(s=>s.textContent))`);
+  assert.equal(slips.length, 6); assert.equal(new Set(slips.map((entry) => entry[1])).size, 6);
+  fs.writeFileSync(path.join(shots, "slips-printed.pdf"), Buffer.from((await send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true })).data, "base64"));
+  const sheets = async () => (Buffer.from((await send("Page.printToPDF", { preferCSSPageSize: true })).data, "base64").toString("latin1").match(/\/Type\s*\/Page\b/g) ?? []).length;
+  assert.equal(await sheets(), 1, "six slips print on one sheet, with no blank one");
+  await run("(()=>{const sheet=document.querySelector('.slip-sheet');const six=[...sheet.children];for(let i=0;i<4;i++)for(const slip of six){const copy=slip.cloneNode(true);copy.dataset.copy='1';sheet.append(copy);}})()");
+  const thirty = await sheets();
+  assert.ok(thirty >= 2 && thirty <= 4, `thirty slips print on ${thirty} sheets`);
+  await run("document.querySelectorAll('[data-copy]').forEach(e=>e.remove())");
+  passed.push(`A whole class gets six different slips; thirty slips print on ${thirty} sheets`);
+  await click("New password", `[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('TEST/002'))`);
+  await shows("New password made for Baraka Sample");
+  const second = await run("document.querySelectorAll('article strong')[1].textContent");
+  assert.notEqual(second, slips[1][1]);
+  await click("Switch off", `[...document.querySelectorAll('tr')].find(r=>r.textContent.includes('TEST/003'))`);
+  await shows("Chebet Sample's account is switched off");
+  await shot("04-accounts-after");
+  passed.push("Password reset and switch off work from the page");
+  await open("/dashboard/admin/student-access");
+  assert.ok(!(await text()).includes(second), "A reload must not bring a password back");
+  passed.push("Passwords are gone after a reload");
+
+  // Before publishing: no attendance confirmed, nothing published.
+  const [amani] = data.pupils;
+  await login(slips[0][0].toLowerCase(), slips[0][1], "/student/dashboard");
+  passed.push("Pupil signs in with the admission number");
+  await both("/student/dashboard", "05-pupil-home-before", () => shows("Report card: not yet published"));
+  await both("/student/grades", "06-marks-provisional", async () => { await shows("Provisional"); await shows("Not yet published"); });
+  await both("/student/attendance", "07-attendance-empty", () => shows("No attendance has been recorded"));
+  await both("/student/report-cards", null, () => shows("Not yet published"));
+  await both("/student/profile", "08-pupil-profile", () => shows("TEST/001"));
+  await both("/change-password", "09-change-password");
+  const missing = data.pupils[5].id;
+  assert.ok(missing);
+  await login(slips[5][0], slips[5][1], "/student/dashboard");
+  await open("/student/grades"); await shows("Missing"); await shot("10-marks-missing");
+  const refused = problems.length;
+  await open("/dashboard/admin/student-access"); await shows("Access restricted");
+  assert.equal(problems.length, refused);
+  passed.push("A pupil cannot open the administrator pages");
+
+  // Publish.
+  await data.register("2026-09-07", "DRAFT", "PRESENT", "ABSENT");
+  await setSize("computer");
+  await login(data.admin.email, data.password, "/dashboard/admin");
+  await open("/dashboard/admin/publish-results");
+  await fill("select", data.room.id);
+  await shows("5 ready, 1 left out"); await shows("Science: No mark for End of term exam");
+  await shot("11-publish-preview");
+  await setSize("phone"); await sleep(300); await checkWidth(false); await shot("11-publish-preview"); await setSize("computer");
+  await click("Publish results for 5");
+  await shows("Results published for 5 pupils. 1 left out"); await shows("5 already published");
+  await shot("12-published");
+  passed.push("Publishing releases five pupils and names the sixth with the reason");
+
+  // Attendance wording before any register is submitted, in every place it shows.
+  await login(slips[0][0], slips[0][1], "/student/dashboard");
+  await both(`/student/report-cards/${data.term.id}`, "13-report-card", () => shows("Attendance not yet finalized"));
+  await login(data.parent.email, data.password, "/parent");
+  await both(`/parent/report-cards/${amani.id}/${data.term.id}`, "14-parent-card", () => shows("Attendance not yet finalized"), false);
+  await login(data.teacher.email, data.password, "/teacher");
+  await setSize("computer");
+  await printedCards("/teacher/reports", "15-teacher-cards", "Attendance not yet finalized");
+  await login(data.admin.email, data.password, "/dashboard/admin");
+  await printedCards("/dashboard/admin/reports", "15-admin-cards", "Attendance not yet finalized");
+  passed.push("Report cards say attendance is not yet finalized for pupil, parent, teacher and administrator, on screen and in print");
+
+  await data.register("2026-09-08", "SUBMITTED", "PRESENT", "PRESENT");
+  await data.register("2026-09-09", "SUBMITTED", "LATE", "PRESENT");
+  await data.register("2026-09-10", "SUBMITTED", "ABSENT", "ABSENT");
+  await login(slips[0][0], slips[0][1], "/student/dashboard");
+  await both("/student/dashboard", "16-pupil-home-after", () => shows("Report card"));
+  await both("/student/grades", "17-marks-published", () => shows("Published"));
+  await both("/student/attendance", "18-attendance", async () => { await shows("Not yet confirmed"); await shows("Confirmed"); await until(`/Mon,? 7 Sept? 2026, Afternoon/.test(document.body.innerText)`); });
+  await both("/student/report-cards", "19-report-cards", () => shows("View report card"));
+  await both(`/student/report-cards/${data.term.id}`, "20-report-card-attendance", () => shows("Present: "));
+  passed.push("Pupil sees published marks, sessions one by one and the report card");
+
+  // Every administrator page opens without an error.
+  await setSize("computer");
+  await login(data.admin.email, data.password, "/dashboard/admin");
+  await printedCards("/dashboard/admin/reports", "21-admin-cards-attendance", "Present: 1");
+  const admin = ["", "students", `students/${amani.id}`, `students/${amani.id}/edit`, "teachers", "parents", "parents/new", "classes", `classes/${data.room.id}/students`, "grades", "exams", "fees", "payments", "sponsorship", "discipline", "users", "subjects", "categories", "teacher-subjects", "class-subjects", "attendance", "attendance-analytics", `attendance/${data.room.id}`, "audit-logs", "archived", "reports", `reports/${amani.id}`, "terms", "teaching-groups", "attendance-reports", "student-access", "publish-results"];
+  for (const [index, address] of admin.entries()) await both(`/dashboard/admin${address ? `/${address}` : ""}`, `admin-${String(index + 1).padStart(2, "0")}-${(address || "home").replace(/\W+/g, "-")}`, null, false);
+  await setSize("computer"); await open("/dashboard/admin");
+  assert.ok(!/Rollover/i.test(await text()), "The rollover must stay out of the menu");
+  passed.push(`${admin.length} administrator pages open at both sizes; the rollover is not in the menu`);
+}
+
+main().then(() => null, (error) => error).then(async (error) => {
+  if (error) { problems.push(`${where}: ${error.message}`); await shot("failure").catch(() => {}); process.exitCode = 1; }
+  console.log(JSON.stringify({ result: error ? "FAIL" : "PASS", passed, pagesOpened: pages.length, problems: [...new Set(problems)], widerThanScreen: [...new Set(wide)] }, null, 2));
+  ws?.close();
+  if (chrome) try { execFileSync("taskkill", ["/PID", String(chrome.pid), "/T", "/F"], { stdio: "ignore" }); } catch { /* already closed */ }
+  for (const server of [api, site]) if (server) { server.closeAllConnections?.(); server.close(); }
+  await prisma.$disconnect();
+});
