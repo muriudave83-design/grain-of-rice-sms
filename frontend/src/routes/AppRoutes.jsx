@@ -1,5 +1,6 @@
 import AcademicRollover from "../pages/admin/AcademicRollover";
 import AccountAccess from "../pages/AccountAccess";
+import PublishResults from "../pages/admin/PublishResults";
 import StudentAccess from "../pages/admin/StudentAccess";
 import {StudentGrades,StudentPublishedCard} from "../pages/student/StudentPortal";
 import React from "react";
@@ -218,6 +219,7 @@ function RoutedApp() {
           <Route path="/dashboard/admin" element={<Dashboard />} />
 
           <Route path="/dashboard/admin/student-access" element={<StudentAccess />} />
+          <Route path="/dashboard/admin/publish-results" element={<PublishResults />} />
           <Route path="/dashboard/admin/students" element={<AdminStudents />} />
           {/* 🔥 STUDENT PROFILE */}
           <Route path="/dashboard/admin/students/:id" element={<AdminStudentProfile />} />

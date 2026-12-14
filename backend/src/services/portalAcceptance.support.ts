@@ -24,6 +24,10 @@ export async function start() {
   assert.match(identity.directory, /GrainOfRice.*student-portal-acceptance-20261211/);
   await db.authThrottle.deleteMany();
   const { app } = require("../server");
+  // Opening several connections at once occasionally drops one on Windows, with or without portal code.
+  // Open them before the tests so that a dropped one cannot look like a portal fault.
+  const { prisma } = require("../prisma/client");
+  for (const client of [prisma, db]) for (let round = 0; round < 3; round++) await Promise.allSettled(Array.from({ length: 40 }, () => client.user.count()));
   server = await new Promise((resolve) => { const s = app.listen(0, "127.0.0.1", () => resolve(s)); });
   base = `http://127.0.0.1:${server.address().port}`;
   return app;
