@@ -13,6 +13,7 @@ export async function issueAccountAccess(client:any,userId:number,purpose:"ACTIV
   if(!authority)throw accessError("Administrator authorization required",403);
   const user=await tx.user.findUnique({where:{id:userId}});
   if(!user||!user.isActive||user.isArchived)throw accessError("Active account not found",404);
+  if(user.role==="STUDENT")throw accessError("Use Pupil accounts to give this pupil a new password",409);
   if(purpose==="ACTIVATE"&&!user.mustChangePassword)throw accessError("Account is already activated",409);
   await tx.accountAccessToken.updateMany({where:{userId,purpose,consumedAt:null},data:{consumedAt:new Date()}});
   const expiresAt=new Date(Date.now()+30*60*1000);

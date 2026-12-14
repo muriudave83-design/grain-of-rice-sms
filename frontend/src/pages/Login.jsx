@@ -9,7 +9,7 @@ export default function Login() {
   const location = useLocation();
   const { login } = useAuth();
 
-  const [email, setEmail] = useState("");
+  const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -33,7 +33,7 @@ export default function Login() {
 
 
       const res = await api.post("/auth/login", {
-        email,
+        identifier,
         password,
       });
 
@@ -157,20 +157,23 @@ export default function Login() {
             </div>
           )}
 
-          <><Link to="/account-access">Activate account or recover password</Link><form onSubmit={handleSubmit}>
+          <><p className="mb-4 text-sm text-gray-600">Pupils: lost your password? Ask the school office for a new slip.<br /><Link className="text-blue-700 underline" to="/account-access">Staff and parents: activate account or recover password</Link></p><form onSubmit={handleSubmit}>
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                Email Address
+              <label htmlFor="identifier" className="block text-sm font-medium text-gray-700 mb-2">
+                Email or admission number
               </label>
 
               <input
-                type="email"
+                id="identifier"
+                type="text"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
                 autoComplete="username"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
                 className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-                placeholder="Enter your email"
+                placeholder="Pupils: use your admission number"
               />
             </div>
 

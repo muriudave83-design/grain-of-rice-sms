@@ -4,7 +4,7 @@ import {getLetterGrade} from "../utils/gradeDescriptions";
 import {accessError} from "./accountAccess.service";
 export const cardSelect={id:true,studentId:true,termId:true,classId:true,total:true,average:true,status:true,publishedAt:true,generatedAt:true,term:{select:{id:true,name:true,academicYear:true,startDate:true}},class:{select:{id:true,name:true}},subjects:{select:{subjectId:true,total:true,average:true,subject:{select:{id:true,name:true}}}}} as const;
 export async function studentForUser(client:any,userId:number){
- const s=await client.student.findFirst({where:{userId,isArchived:false},select:{id:true,firstName:true,lastName:true,class:{select:{id:true,name:true}}}});
+ const s=await client.student.findFirst({where:{userId,isArchived:false},select:{id:true,firstName:true,lastName:true,admissionNo:true,class:{select:{id:true,name:true}}}});
  if(!s)throw accessError("Student account is not linked. Ask the school administrator.",404);return s;
 }
 export async function publishedCards(client:any,studentId:number,termId?:number){
@@ -17,7 +17,7 @@ export async function studentOverview(client:any,userId:number){
  const terms=await client.term.findMany({where:{OR:[{id:{in:ids}},...(student.class?[{classId:student.class.id}]:[])]},select:{id:true,name:true,academicYear:true,class:{select:{id:true,name:true}}},orderBy:[{startDate:"desc"},{id:"desc"}]});
  const subjects=student.class?await client.classSubject.findMany({where:{classId:student.class.id,subject:{isArchived:false}},select:{subject:{select:{id:true,name:true}}},orderBy:{subject:{name:"asc"}}}):[];
  const latestReleasedTerm=terms.find((t:any)=>releases.some((x:any)=>x.termId===t.id));
- return {subjects:subjects.map((x:any)=>x.subject),latestReleasedTerm,latestReleasedSubjects:latestReleasedTerm?releases.filter((x:any)=>x.termId===latestReleasedTerm.id).map((x:any)=>x.payload):[],studentId:student.id,name:`${student.firstName} ${student.lastName}`,class:student.class,terms,reportCards:cards.map((c:any)=>({id:c.id,termId:c.termId,termName:c.term.name,academicYear:c.term.academicYear,className:c.class.name,status:c.status,publishedAt:c.publishedAt}))};
+ return {subjects:subjects.map((x:any)=>x.subject),latestReleasedTerm,latestReleasedSubjects:latestReleasedTerm?releases.filter((x:any)=>x.termId===latestReleasedTerm.id).map((x:any)=>x.payload):[],studentId:student.id,name:`${student.firstName} ${student.lastName}`,admissionNo:student.admissionNo,class:student.class,terms,reportCards:cards.map((c:any)=>({id:c.id,termId:c.termId,termName:c.term.name,academicYear:c.term.academicYear,className:c.class.name,status:c.status,publishedAt:c.publishedAt}))};
 }
 export async function studentGrades(client:any,userId:number,termId:number){
  const student=await studentForUser(client,userId);

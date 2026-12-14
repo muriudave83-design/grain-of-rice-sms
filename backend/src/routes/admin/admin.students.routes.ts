@@ -1,10 +1,11 @@
-import {randomBytes} from "node:crypto";
-import {issueAccountAccess,safeUserSelect} from "../../services/accountAccess.service";
+import {attachStudentAccount} from "../../services/studentAccount.service";
+import {generatePupilPassword} from "../../utils/generatedPassword";
+import {hashPassword} from "../../utils/password";
+import {safeUserSelect} from "../../services/accountAccess.service";
 import { Router } from "express";
 
 
 import { prisma } from "../../prisma/client";
-import bcrypt from "bcryptjs";
 import { authenticate } from "../../middlewares/authMiddleware";
 import { requireRole } from "../../middlewares/rolesMiddleware";
 import { archiveStudent, historyPagination, restoreStudent, transferStudent } from "../../services/studentLifecycle.service";
@@ -240,41 +241,21 @@ router.post("/students", async (req, res) => {
       });
     }
 
-    const email = `${admissionNo.toLowerCase()}@student.school.com`;
-
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
-
-    if (existingUser) {
-      return res.status(409).json({
-        message: "Generated email already exists.",
-      });
-    }
-
-    const bootstrapPassword = randomBytes(32).toString("base64url");
-    const hashedPassword = await bcrypt.hash(bootstrapPassword, 10);
+    const password = generatePupilPassword();
+    const passwordHash = await hashPassword(password);
 
     const student = await prisma.$transaction(async (tx) => {
-      const user = await tx.user.create({
-        data: {
-          email,
-          password: hashedPassword,
-          role: "STUDENT",
-          name: `${firstName} ${lastName}`,
-        },
-      });
-
       const createdStudent = await tx.student.create({
         data: {
           firstName,
           lastName,
           admissionNo,
           classId,
-          userId: user.id,
         },
       });
       await tx.studentClassEnrollment.create({ data: { studentId: createdStudent.id, classId, classNameSnapshot: classExists.name, startedAt: new Date(), status: "CURRENT", source: "ADMISSION" } });
+
+      await attachStudentAccount(tx, req.user!.id, createdStudent, passwordHash);
 
       if (parentId) {
         await tx.parentStudent.create({
@@ -291,9 +272,12 @@ router.post("/students", async (req, res) => {
     res.json({
       message: "Student and login account created successfully.",
       student,
-      login: {
-        email,
-        ...await issueAccountAccess(prisma,student.userId!,"ACTIVATE",req.user!.id),
+      slip: {
+        studentId: student.id,
+        name: `${firstName} ${lastName}`.trim(),
+        admissionNo: student.admissionNo,
+        className: classExists.name,
+        password,
       },
     });
 

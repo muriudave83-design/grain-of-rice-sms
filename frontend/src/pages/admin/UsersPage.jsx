@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import apiClient from "../../services/apiClient";
+import StudentSlips from "../../components/StudentSlips";
 
 import UsersTabs from "../../components/admin/users/UsersTabs";
 import TeachersPanel from "../../components/admin/users/TeachersPanel";
@@ -35,6 +37,8 @@ function normalizeUsers(users) {
 }
 
 export default function UsersPage() {
+  const navigate = useNavigate();
+  const [slips, setSlips] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
 
@@ -159,17 +163,14 @@ export default function UsersPage() {
         );
       } else {
         if (form.role === "STUDENT") {
-          await apiClient.post("/admin/users/student", {
-            name: `${form.firstName} ${form.lastName}`,
+          const { data } = await apiClient.post("/admin/users/student", {
             firstName: form.firstName,
             lastName: form.lastName,
             admissionNo: form.admissionNo,
             classId: Number(form.classId),
             dob: form.dob || null,
-            email: form.email,
-            password: form.password,
-            forcePasswordChange: true,
           });
+          if (data.slip) setSlips((current) => [...current, data.slip]);
         } else if (form.role === "TEACHER") {
           await apiClient.post("/admin/users/teacher", {
             name: form.name,
@@ -235,6 +236,9 @@ export default function UsersPage() {
   }
 
   async function resetPassword(user) {
+    // Pupils get a new printed slip, not an email link.
+    if (user.role === "STUDENT") return navigate("/dashboard/admin/student-access");
+
     if (!window.confirm(`Reset password for ${user.email}?`)) return;
 
     try {
@@ -261,6 +265,8 @@ export default function UsersPage() {
           + New User
         </button>
       </div>
+
+      <StudentSlips slips={slips} onClose={() => setSlips([])} />
 
       <UsersTabs
         activeTab={activeTab}
@@ -332,17 +338,19 @@ export default function UsersPage() {
               />
             )}
 
-            {/* EMAIL */}
-            <input
-              required
-              type="email"
-              placeholder="Email"
-              className="w-full mb-3 p-2 border rounded"
-              value={form.email}
-              onChange={(e) =>
-                setForm({ ...form, email: e.target.value })
-              }
-            />
+            {/* EMAIL (pupils sign in with the admission number instead) */}
+            {(editingUser || form.role !== "STUDENT") && (
+              <input
+                required
+                type="email"
+                placeholder="Email"
+                className="w-full mb-3 p-2 border rounded"
+                value={form.email}
+                onChange={(e) =>
+                  setForm({ ...form, email: e.target.value })
+                }
+              />
+            )}
 
             {/* PASSWORD (CREATE ONLY) */}
             {!editingUser && form.role !== "STUDENT" && (
@@ -435,16 +443,9 @@ export default function UsersPage() {
                 />
 
                 {!editingUser && (
-                  <input
-                    required
-                    type="password"
-                    placeholder="Temporary Password"
-                    className="w-full mb-3 p-2 border rounded"
-                    value={form.password}
-                    onChange={(e) =>
-                      setForm({ ...form, password: e.target.value })
-                    }
-                  />
+                  <p className="mb-3 text-sm text-gray-600">
+                    The system makes the password and shows a slip to print.
+                  </p>
                 )}
               </>
             )}

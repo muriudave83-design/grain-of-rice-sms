@@ -10,7 +10,9 @@ import {
   archiveUser,
   updateUser,
 } from "../controllers/admin.users.controller";
-import { normalizeEmail } from "../utils/password";
+import { hashPassword, normalizeEmail } from "../utils/password";
+import { generatePupilPassword } from "../utils/generatedPassword";
+import { attachStudentAccount } from "../services/studentAccount.service";
 import { getTeacherPermanentDeletePreview, permanentlyDeleteTeacher } from "../services/permanentTestDataDeletion.service";
 
 const router = Router();
@@ -115,7 +117,8 @@ router.patch(
       }
 
       return res.json({message:"Deliver this private single-use link directly to the account owner.",...await issueAccountAccess(prisma,userId,"RESET",req.user.id)});
-    } catch (error) {
+    } catch (error: any) {
+      if (error.status) return res.status(error.status).json({ message: error.message });
 
       return res.status(500).json({
         message: "Failed to reset password",
@@ -364,60 +367,35 @@ router.post(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      const { firstName, lastName, password, classId, admissionNo } = req.body;
-      const email = typeof req.body.email === "string"
-        ? normalizeEmail(req.body.email)
-        : "";
+      const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+      const firstName = text(req.body.firstName);
+      const lastName = text(req.body.lastName);
+      const admissionNo = text(req.body.admissionNo);
+      const dob = text(req.body.dob) ? new Date(text(req.body.dob)) : null;
 
-      if (!firstName || !email || !password || !classId) {
+      if (!firstName || !admissionNo || !Number(req.body.classId)) {
         return res.status(400).json({
-          message: "firstName, email, password, classId are required",
+          message: "First name, admission number and class are required",
         });
       }
-
-      const existing = await prisma.user.findUnique({
-        where: { email },
-      });
-
-      if (existing) {
-        return res.status(400).json({
-          message: "User already exists",
-        });
-      }
-
-      const hashedPassword = await bcrypt.hash(password, 10);
+      if (dob && Number.isNaN(dob.getTime())) return res.status(400).json({ message: "Enter a valid date of birth" });
 
       const schoolClass = await prisma.class.findFirst({
-        where: { id: Number(classId), isArchived: false },
+        where: { id: Number(req.body.classId), isArchived: false },
         select: { id: true, name: true },
       });
       if (!schoolClass) return res.status(400).json({ message: "Active Class not found" });
+      if (await prisma.student.findUnique({ where: { admissionNo }, select: { id: true } })) {
+        return res.status(409).json({ message: "Student with this admission number already exists." });
+      }
 
-      const user = await prisma.$transaction(async (tx) => {
-        const created = await tx.user.create({
-          data: {
-            name: `${firstName} ${lastName || ""}`.trim(),
-            email,
-            password: hashedPassword,
-            role: "STUDENT",
-            mustChangePassword: true,
-            student: {
-              create: {
-                firstName,
-                lastName,
-                admissionNo:
-                  typeof admissionNo === "string" && admissionNo.trim()
-                    ? admissionNo.trim()
-                    : Math.floor(Math.random() * 100000).toString(),
-                classId: schoolClass.id,
-              },
-            },
-          },
-          select: { id: true, name: true, email: true, role: true, student: true },
-        });
+      const password = generatePupilPassword();
+      const passwordHash = await hashPassword(password);
+      const student = await prisma.$transaction(async (tx) => {
+        const created = await tx.student.create({ data: { firstName, lastName, admissionNo, dob, classId: schoolClass.id } });
         await tx.studentClassEnrollment.create({
           data: {
-            studentId: created.student!.id,
+            studentId: created.id,
             classId: schoolClass.id,
             classNameSnapshot: schoolClass.name,
             startedAt: new Date(),
@@ -425,11 +403,16 @@ router.post(
             source: "ADMISSION",
           },
         });
+        await attachStudentAccount(tx, req.user!.id, created, passwordHash);
         return created;
       });
 
-      return res.status(201).json({...user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user!.id)});
-    } catch (error) {
+      return res.status(201).json({
+        student: { id: student.id, firstName, lastName, admissionNo, classId: schoolClass.id },
+        slip: { studentId: student.id, name: `${firstName} ${lastName}`.trim(), admissionNo, className: schoolClass.name, password },
+      });
+    } catch (error: any) {
+      if (error.code === "P2002") return res.status(409).json({ message: "Student with this admission number already exists." });
 
       return res.status(500).json({
         message: "Failed to create student user",

@@ -1,5 +1,6 @@
 import academicRolloverRoutes from "./routes/academicRollover.routes";
 import {studentPortalRoutes,resultReleaseRoutes,accountAdminRoutes} from "./routes/studentPortal.routes";
+import studentAccountsRoutes from "./routes/studentAccounts.routes";
 import {jwtSecret} from "./utils/jwtConfiguration";
 import dotenv from "dotenv";
 dotenv.config();
@@ -109,6 +110,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/admin/academic-rollover", academicRolloverRoutes);
 app.use("/api/student-portal",studentPortalRoutes);
 app.use("/api/result-releases",resultReleaseRoutes);
+app.use("/api/admin/student-accounts",studentAccountsRoutes);
 app.use("/api/admin",accountAdminRoutes);
 app.use("/api/students", studentRoutes);
 app.use("/api", protectedRoutes);

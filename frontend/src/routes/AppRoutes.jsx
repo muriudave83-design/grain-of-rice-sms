@@ -178,7 +178,7 @@ function RoutedApp() {
   return (
     <Routes>
 <Route path="/account-access" element={<AccountAccess/>}/>
-<Route element={<ProtectedRoute allowedRoles={["ADMIN"]}/>}> <Route path="/dashboard/admin/academic-rollover" element={<AcademicRollover/>}/><Route path="/dashboard/admin/student-access" element={<StudentAccess/>}/> </Route>
+<Route element={<ProtectedRoute allowedRoles={["ADMIN"]}/>}> <Route path="/dashboard/admin/academic-rollover" element={<AcademicRollover/>}/></Route>
 <Route element={<ProtectedRoute allowedRoles={["ADMIN","TEACHER"]}/>}> <Route path="/release-results" element={<ReleaseResults/>}/> </Route>
 
         <Route path="/teacher/gradebook" element={<div>TEST PAGE</div>} />
@@ -219,6 +219,7 @@ function RoutedApp() {
 
           <Route path="/dashboard/admin" element={<Dashboard />} />
 
+          <Route path="/dashboard/admin/student-access" element={<StudentAccess />} />
           <Route path="/dashboard/admin/students" element={<AdminStudents />} />
           {/* 🔥 STUDENT PROFILE */}
           <Route path="/dashboard/admin/students/:id" element={<AdminStudentProfile />} />

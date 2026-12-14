@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import apiClient from "../../services/apiClient";
 import Papa from "papaparse";
+import StudentSlips from "../../components/StudentSlips";
 
 export default function AdminStudents() {
   const [students, setStudents] = useState([]);
@@ -9,6 +10,7 @@ export default function AdminStudents() {
   const [classes, setClasses] = useState([]);
   const [parents, setParents] = useState([]);
   const [showForm, setShowForm] = useState(false);
+  const [slips, setSlips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -265,7 +267,8 @@ export default function AdminStudents() {
         payload.parentId = form.parentId;
       }
 
-      await apiClient.post("/admin/students", payload);
+      const { data } = await apiClient.post("/admin/students", payload);
+      if (data.slip) setSlips((current) => [...current, data.slip]);
 
       setForm({
         firstName: "",
@@ -311,6 +314,8 @@ export default function AdminStudents() {
           {error}
         </div>
       )}
+
+      <StudentSlips slips={slips} onClose={() => setSlips([])} />
 
       {/* SEARCH */}
       <div className="mb-4 flex justify-between items-center">

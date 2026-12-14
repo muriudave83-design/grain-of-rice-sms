@@ -1,12 +1,13 @@
 import {createHash} from "node:crypto";
 import {Request,Response,NextFunction} from "express";
 import {prisma} from "../prisma/client";
+import {loginIdentifier} from "../services/studentAccount.service";
 export async function authThrottle(req:Request,res:Response,next:NextFunction){
  try{
   const address=req.ip??req.socket.remoteAddress??"unknown";
-  const email=typeof req.body?.email==="string"?req.body.email.trim().toLowerCase():"";
+  const identifier=loginIdentifier(req.body);
   const scopes:Array<[string,number]>=[["address:"+address,300]];
-  if(email)scopes.push(["login:"+address+":"+email,10],["account:"+email,30]);
+  if(identifier)scopes.push(["login:"+address+":"+identifier,10],["account:"+identifier,30]);
   const credential=typeof req.body?.token==="string"?req.body.token:req.body?.changeToken??req.headers.authorization;
   if(typeof credential==="string")scopes.push(["proof:"+credential,10]);
   for(const [input,limit] of scopes){

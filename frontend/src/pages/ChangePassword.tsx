@@ -94,7 +94,10 @@ export default function ChangePassword() {
     >
       <div
         style={{
-          width: "400px",
+          width: "100%",
+          maxWidth: "400px",
+          boxSizing: "border-box",
+          margin: "16px",
           background: "white",
           padding: "30px",
           borderRadius: "12px",
@@ -190,6 +193,15 @@ export default function ChangePassword() {
           >
             {loading ? "Updating..." : "Update Password"}
           </button>
+          {user && (
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              style={{ width: "100%", padding: "12px", marginTop: "8px", background: "none", border: "none", cursor: "pointer" }}
+            >
+              Cancel
+            </button>
+          )}
         </form>
       </div>
 

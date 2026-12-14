@@ -3,20 +3,21 @@ import {canViewSchoolGradebooks} from "../services/schoolGradebookViewerAccess";
 import {Request,Response} from "express";
 import jwt from "jsonwebtoken";
 import {prisma} from "../prisma/client";
-import {normalizeEmail,verifyPassword,hashPassword} from "../utils/password";
+import {verifyPassword,hashPassword} from "../utils/password";
+import {findLoginUser,loginIdentifier} from "../services/studentAccount.service";
 import {jwtSecret} from "../utils/jwtConfiguration";
 import {safeUserSelect,validateNewPassword} from "../services/accountAccess.service";
 const dummyPasswordHash=hashPassword(randomBytes(32).toString("base64url"));
 export const registerUser=async(_req:Request,res:Response)=>res.status(403).json({message:"Ask the school administrator to create your account."});
 export const loginUser=async(req:Request,res:Response)=>{
  try{
-  const email=typeof req.body?.email==="string"?normalizeEmail(req.body.email):"";
+  const identifier=loginIdentifier(req.body);
   const password=req.body?.password;
-  if(!email||typeof password!=="string"||password.length>256)return res.status(400).json({message:"Email and password are required"});
-  const user=await prisma.user.findUnique({where:{email}});
+  if(!identifier||typeof password!=="string"||password.length>256)return res.status(400).json({message:"Enter your email or admission number, and your password"});
+  const user=await findLoginUser(prisma,identifier);
   const valid=await verifyPassword(password,user?.password??await dummyPasswordHash);
   if(!user||!user.isActive||user.isArchived||!valid)return res.status(401).json({message:"Invalid credentials"});
-  if(user.mustChangePassword)return res.status(403).json({message:"Activate your account using a private link from the school administrator.",requireActivation:true});
+  if(user.mustChangePassword)return res.status(403).json({message:user.role==="STUDENT"?"Ask the school administrator for a new password slip.":"Activate your account using a private link from the school administrator.",requireActivation:true});
   res.clearCookie("access_token",{path:"/"});
   res.setHeader("Cache-Control","no-store");
   const token=jwt.sign({id:user.id,authVersion:user.authVersion},jwtSecret(),{expiresIn:"1h"});

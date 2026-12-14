@@ -4,8 +4,6 @@ import {authenticate} from "../middlewares/authMiddleware";
 import {requireRole} from "../middlewares/rolesMiddleware";
 import {studentOverview,studentGrades,studentCard,releaseSubject} from "../services/studentPortal.service";
 import {issueAccountAccess,safeUserSelect,accessError} from "../services/accountAccess.service";
-import {randomBytes} from "node:crypto";
-import {hashPassword,normalizeEmail} from "../utils/password";
 export const studentPortalRoutes=Router();
 studentPortalRoutes.use(authenticate,requireRole(["STUDENT"]));
 const handle=(fn:any)=>async(req:any,res:any)=>{try{res.setHeader("Cache-Control","no-store");return res.json(await fn(req));}catch(e:any){return res.status(e.status??503).json({message:e.status?e.message:"This information is temporarily unavailable. Try again."});}};
@@ -22,11 +20,5 @@ export const accountAdminRoutes=Router();
 // This router is mounted at the shared /api/admin prefix. The administrator check is attached to each
 // address, never to the router, so it cannot refuse attendance officers on /api/admin/attendance.
 const adminOnly=[authenticate,requireRole(["ADMIN"])];
-accountAdminRoutes.get("/accounts",adminOnly,handle(()=>prisma.user.findMany({select:{...safeUserSelect,accountTokens:{where:{consumedAt:null,expiresAt:{gt:new Date()}},select:{purpose:true,expiresAt:true}}},orderBy:{id:"asc"}})));
+accountAdminRoutes.get("/accounts",adminOnly,handle(()=>prisma.user.findMany({where:{role:{not:"STUDENT"}},select:{...safeUserSelect,accountTokens:{where:{consumedAt:null,expiresAt:{gt:new Date()}},select:{purpose:true,expiresAt:true}}},orderBy:{id:"asc"}})));
 accountAdminRoutes.post("/accounts/:id/access-link",adminOnly,handle((req:any)=>issueAccountAccess(prisma,Number(req.params.id),req.body.purpose==="RESET"?"RESET":"ACTIVATE",req.user.id)));
-accountAdminRoutes.post("/students/:id/provision-account",adminOnly,handle(async(req:any)=>{
- const studentId=Number(req.params.id);const email=typeof req.body.email==="string"?normalizeEmail(req.body.email):"";if(!email||!email.includes("@"))throw accessError("Enter the student's individual login email");
- const password=await hashPassword(randomBytes(32).toString("base64url"));
- const user=await prisma.$transaction(async tx=>{const student=await tx.student.findUnique({where:{id:studentId}});if(!student||student.isArchived)throw accessError("Active student not found",404);if(student.userId)throw accessError("Student already has an account",409);const user=await tx.user.create({data:{name:`${student.firstName} ${student.lastName}`,email,password,role:"STUDENT",mustChangePassword:true},select:safeUserSelect});const linked=await tx.student.updateMany({where:{id:student.id,userId:null,isArchived:false},data:{userId:user.id}});if(linked.count!==1)throw accessError("Student account changed. Reload before continuing.",409);return user;});
- return {user,...await issueAccountAccess(prisma,user.id,"ACTIVATE",req.user.id)};
-}));

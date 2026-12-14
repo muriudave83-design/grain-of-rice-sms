@@ -1,70 +1,21 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
+import { Frame, Status } from "./StudentPortal";
+import { useRead } from "./useRead";
 
-const StudentProfile = () => {
-  const [user, setUser] = useState(null);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    // Get user from localStorage (already stored during login)
-    const storedUser = localStorage.getItem("user");
-
-    if (storedUser) {
-      setUser(JSON.parse(storedUser));
-    }
-  }, []);
-
-  const handleLogout = () => {
-    localStorage.clear();
-    navigate("/login");
-  };
-
-  if (!user) return <p style={{ padding: "20px" }}>Loading profile...</p>;
-
+export default function StudentProfile() {
+  const state = useRead("/student-portal/overview");
   return (
-    <div style={{ padding: "20px", color: "white" }}>
-      
-      {/* TOP BAR */}
-      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "20px" }}>
-        
-        <button
-          onClick={() => navigate("/student/dashboard")}
-          style={{
-            padding: "8px 12px",
-            background: "#333",
-            color: "white",
-            border: "none",
-            cursor: "pointer",
-          }}
-        >
-          ⬅ Back
-        </button>
-
-        <button
-          onClick={handleLogout}
-          style={{
-            padding: "8px 12px",
-            background: "#b91c1c",
-            color: "white",
-            border: "none",
-            cursor: "pointer",
-          }}
-        >
-          🚪 Logout
-        </button>
-
-      </div>
-
-      <h2>👤 Student Profile</h2>
-
-      <div style={{ marginTop: "20px" }}>
-        <p><strong>Name:</strong> {user.name}</p>
-        <p><strong>Email:</strong> {user.email}</p>
-        <p><strong>Role:</strong> {user.role}</p>
-      </div>
-
-    </div>
+    <Frame>
+      <h2 className="text-xl">My profile</h2>
+      <Status state={state} />
+      {state.data && (
+        <dl className="space-y-2">
+          <div><dt className="text-sm text-slate-600">Name</dt><dd>{state.data.name}</dd></div>
+          <div><dt className="text-sm text-slate-600">Admission number</dt><dd>{state.data.admissionNo}</dd></div>
+          <div><dt className="text-sm text-slate-600">Class</dt><dd>{state.data.class?.name || "Not available"}</dd></div>
+        </dl>
+      )}
+      <p><Link className="text-blue-700 underline" to="/change-password">Change my password</Link></p>
+    </Frame>
   );
-};
-
-export default StudentProfile;
+}

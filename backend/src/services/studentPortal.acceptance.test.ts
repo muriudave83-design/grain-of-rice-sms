@@ -71,7 +71,7 @@ test("report-card list/detail/PDF enforce publication and ownership; promotion p
  const overview=await request("/api/student-portal/overview",tokenA);assert.equal(overview.data.terms[0].id,term.id);assert.equal((await request(`/api/student-portal/report-cards/${term.id}`,tokenA)).data.subjects[0].finalScore,70);
 });
 test("activation is hashed, expiring, single-use and password reset invalidates old sessions only after confirmation",async()=>{
- const u=await db.user.create({data:{name:"Synthetic Pending",email:`pending-${suffix}@example.invalid`,role:"STUDENT",password:await hashPassword(randomBytes(32).toString("base64url"))}});
+ const u=await db.user.create({data:{name:"Synthetic Pending",email:`pending-${suffix}@example.invalid`,role:"TEACHER",password:await hashPassword(randomBytes(32).toString("base64url"))}});
  const issued=await issueAccountAccess(db,u.id,"ACTIVATE",admin.id);const raw=issued.activationPath.split("=")[1];const stored=await db.accountAccessToken.findFirstOrThrow({where:{userId:u.id}});assert.notEqual(stored.tokenHash,raw);assert.equal(stored.tokenHash.length,64);
  const chosen=randomBytes(24).toString("base64url");const complete=await request("/api/auth/complete-account",undefined,{token:raw,password:chosen});assert.equal(complete.status,200);
  assert.equal((await request("/api/auth/complete-account",undefined,{token:raw,password:chosen})).status,400);
@@ -101,20 +101,13 @@ test("failed release rolls back earlier snapshot writes and foreign subject auth
  await assert.rejects(releaseSubject(db,{id:outsider.id,role:"TEACHER"},{termId:term.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"}), (e:any)=>e.status===403);
 });
 test("concurrent token consumption succeeds once; password changes cannot target a body-supplied user",async()=>{
- const u=await db.user.create({data:{name:"Synthetic recovery concurrency",email:`concurrent-${suffix}@example.invalid`,password:await hashPassword(password),role:"STUDENT",mustChangePassword:false}});
+ const u=await db.user.create({data:{name:"Synthetic recovery concurrency",email:`concurrent-${suffix}@example.invalid`,password:await hashPassword(password),role:"TEACHER",mustChangePassword:false}});
  const issued=await issueAccountAccess(db,u.id,"RESET",admin.id);const newPassword=randomBytes(24).toString("base64url");
  const outcomes=await Promise.allSettled([completeAccountAccess(db,issued.activationPath.split("=")[1],newPassword),completeAccountAccess(db,issued.activationPath.split("=")[1],newPassword)]);assert.equal(outcomes.filter(x=>x.status==="fulfilled").length,1);
  const authenticated=await request("/api/auth/login",undefined,{email:u.email,password:newPassword});assert.equal(authenticated.status,200);
  const before=await db.user.findUniqueOrThrow({where:{id:b.user.id},select:{password:true,authVersion:true}});
  const changed=await request("/api/auth/change-password",authenticated.data.token,{userId:b.user.id,currentPassword:newPassword,newPassword:randomBytes(24).toString("base64url")},"PATCH");assert.equal(changed.status,200);
  assert.deepEqual(await db.user.findUniqueOrThrow({where:{id:b.user.id},select:{password:true,authVersion:true}}),before);assert.equal((await request("/api/auth/me",authenticated.data.token)).status,401);
-});
-test("concurrent provisioning cannot replace an existing link or leave a second account",async()=>{
- const pending=await db.student.create({data:{firstName:"Synthetic",lastName:"Provision concurrency",admissionNo:`PROVISION-${suffix}`,classId:schoolClass.id}});
- const emails=[`one-${suffix}@example.invalid`,`two-${suffix}@example.invalid`];
- const outcomes=await Promise.all(emails.map(email=>request(`/api/admin/students/${pending.id}/provision-account`,tokenAdmin,{email})));
- assert.deepEqual(outcomes.map(x=>x.status).sort(),[200,409]);assert.equal(await db.user.count({where:{email:{in:emails}}}),1);
- const linked=await db.student.findUniqueOrThrow({where:{id:pending.id}});assert.equal(linked.userId,outcomes.find(x=>x.status===200)!.data.user.id);
 });
 test("withdrawal hides released assignment marks but does not rewrite published cards",async()=>{
  const release=await db.studentGradeRelease.findFirstOrThrow({where:{studentId:b.id,termId:term.id}});
