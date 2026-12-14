@@ -5,7 +5,6 @@ import {PrismaClient} from "@prisma/client";
 import {hashPassword} from "../utils/password";
 import {calculatePointsPercentage} from "./assignmentPointsPercentage.service";
 import {issueAccountAccess,completeAccountAccess} from "./accountAccess.service";
-import {releaseSubject} from "./studentPortal.service";
 const url=new URL(process.env.DATABASE_URL??"invalid:");
 assert.equal(url.hostname,"127.0.0.1");assert.equal(url.port,"55496");assert.equal(url.pathname,"/grain_portal_acceptance_20261211");
 process.env.JWT_SECRET=randomBytes(40).toString("hex");
@@ -49,17 +48,8 @@ test("student ownership and unpublished alternatives are fail-closed",async()=>{
  assert.equal((await request(`/api/students/${b.id}`,tokenA)).status,403);
  assert.equal((await request(`/api/reports/student/${b.id}?termId=${term.id}`,tokenA)).status,403);
  assert.equal((await request(`/api/reports/student/${a.id}?termId=${term.id}`,tokenA)).status,404);
- assert.equal((await request(`/api/student-portal/grades?termId=${term.id}&studentId=${b.id}`,tokenA)).data.subjects.length,0);
- assert.equal((await request(`/api/result-releases/release`,tokenA,{termId:term.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"})).status,403);
-});
-test("authorized release, original snapshot and duplicate replay",async()=>{
- const r=await request("/api/result-releases/release",tokenTeacher,{termId:term.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"});assert.equal(r.status,200);assert.equal(r.data.created,2);
- const again=await releaseSubject(db,{id:admin.id,role:"ADMIN"},{termId:term.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"});assert.equal(again.created,0);
- const mine=await request(`/api/student-portal/grades?termId=${term.id}`,tokenA);assert.equal(mine.data.subjects[0].officialPercentage,70);assert.equal(mine.data.subjects[0].assignments[0].marks,70);
- const theirs=await request(`/api/student-portal/grades?termId=${term.id}`,tokenB);assert.equal(theirs.data.subjects[0].officialPercentage,80);
- assert.equal(await db.studentGradeRelease.count({where:{termId:term.id}}),2);
- const release=await db.studentGradeRelease.findFirstOrThrow({where:{studentId:a.id,termId:term.id}});
- await assert.rejects(db.studentGradeRelease.update({where:{id:release.id},data:{payload:{tampered:true}}}));
+ const own=(await request(`/api/student-portal/grades?termId=${term.id}&studentId=${b.id}`,tokenA)).data.subjects;assert.equal(own.length,1);assert.equal(own[0].gradePercentage,70);assert.equal(own[0].assignments[0].marks,70);
+ for(const [path,body] of [["options",undefined],["release",{termId:term.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"}]] as any)assert.equal((await request(`/api/result-releases/${path}`,tokenAdmin,body)).status,404,"the old release step is gone");
 });
 test("report-card list/detail/PDF enforce publication and ownership; promotion preserves history",async()=>{
  const card=await db.reportCard.create({data:{studentId:a.id,classId:schoolClass.id,termId:term.id,total:70,average:70,status:"GENERATED",subjects:{create:{subjectId:subject.id,total:70,average:70}}}});
@@ -86,19 +76,8 @@ test("assigned teacher and parent workflows retain authority without unpublished
  const parentToken=await login(parent);
  const view=await request(`/api/gradebook/parent/student/${a.id}?termId=${term.id}`,parentToken);assert.equal(view.status,200);assert.equal(view.data.subjects[0].finalScore,70);assert.deepEqual(view.data.subjects[0].details,[]);
  assert.equal((await request(`/api/gradebook/parent/student/${b.id}`,parentToken)).status,403);
- assert.equal((await request("/api/result-releases/options",tokenTeacher)).status,200);
  assert.equal((await request(`/api/admin/accounts/${a.user.id}/access-link`,tokenTeacher,{purpose:"RESET"})).status,403);
  const card=await db.reportCard.findFirstOrThrow({where:{studentId:a.id,termId:term.id}});assert.equal((await request(`/api/report-cards/${card.id}/pdf`,tokenA)).status,200);
-});
-test("failed release rolls back earlier snapshot writes and foreign subject authority is denied",async()=>{
- const draftTerm=await db.term.create({data:{classId:schoolClass.id,name:"Term 2",academicYear:"2026",startDate:new Date("2026-05-01"),endDate:new Date("2026-08-01")}});
- const ts=await db.teacherSubject.findFirstOrThrow({where:{classId:schoolClass.id,subjectId:subject.id}});
- const incomplete=await db.assignment.create({data:{title:"Synthetic incomplete release",termId:draftTerm.id,teacherSubjectId:ts.id,maxPoints:100,gradeContributionStatus:"INCLUDED"}});
- await db.score.create({data:{studentId:a.id,assignmentId:incomplete.id,score:70,maxPoints:100}});
- await db.grade.createMany({data:[{studentId:a.id,termId:draftTerm.id,subjectId:subject.id,total:70,average:70},{studentId:b.id,termId:draftTerm.id,subjectId:subject.id,total:80,average:80}]});
- await assert.rejects(releaseSubject(db,{id:admin.id,role:"ADMIN"},{termId:draftTerm.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"}));assert.equal(await db.studentGradeRelease.count({where:{termId:draftTerm.id}}),0);
- const outsider=await db.user.create({data:{name:"Synthetic unrelated teacher",email:`outsider-${suffix}@example.invalid`,password:await hashPassword(password),role:"TEACHER",mustChangePassword:false}});
- await assert.rejects(releaseSubject(db,{id:outsider.id,role:"TEACHER"},{termId:term.id,subjectId:subject.id,confirmation:"RELEASE RESULTS"}), (e:any)=>e.status===403);
 });
 test("concurrent token consumption succeeds once; password changes cannot target a body-supplied user",async()=>{
  const u=await db.user.create({data:{name:"Synthetic recovery concurrency",email:`concurrent-${suffix}@example.invalid`,password:await hashPassword(password),role:"TEACHER",mustChangePassword:false}});
@@ -108,13 +87,6 @@ test("concurrent token consumption succeeds once; password changes cannot target
  const before=await db.user.findUniqueOrThrow({where:{id:b.user.id},select:{password:true,authVersion:true}});
  const changed=await request("/api/auth/change-password",authenticated.data.token,{userId:b.user.id,currentPassword:newPassword,newPassword:randomBytes(24).toString("base64url")},"PATCH");assert.equal(changed.status,200);
  assert.deepEqual(await db.user.findUniqueOrThrow({where:{id:b.user.id},select:{password:true,authVersion:true}}),before);assert.equal((await request("/api/auth/me",authenticated.data.token)).status,401);
-});
-test("withdrawal hides released assignment marks but does not rewrite published cards",async()=>{
- const release=await db.studentGradeRelease.findFirstOrThrow({where:{studentId:b.id,termId:term.id}});
- assert.equal((await request(`/api/result-releases/${release.id}/withdraw`,tokenA,{confirmation:"WITHDRAW RESULTS"})).status,403);
- assert.equal((await request(`/api/result-releases/${release.id}/withdraw`,tokenAdmin,{confirmation:"WITHDRAW RESULTS"})).status,200);
- assert.deepEqual((await request(`/api/student-portal/grades?termId=${term.id}`,tokenB)).data.subjects,[]);
- assert.equal((await db.reportCard.findFirstOrThrow({where:{studentId:a.id,termId:term.id}})).status,"PUBLISHED");
 });
 test("original synthetic marks, official grades and published snapshot values remain unchanged",async()=>{
  assert.equal((await db.score.findUniqueOrThrow({where:{studentId_assignmentId:{studentId:a.id,assignmentId:assignment.id}}})).score,70);

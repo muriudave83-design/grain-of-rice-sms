@@ -1,5 +1,5 @@
 import academicRolloverRoutes from "./routes/academicRollover.routes";
-import {studentPortalRoutes,resultReleaseRoutes,accountAdminRoutes} from "./routes/studentPortal.routes";
+import {studentPortalRoutes,accountAdminRoutes} from "./routes/studentPortal.routes";
 import studentAccountsRoutes from "./routes/studentAccounts.routes";
 import {jwtSecret} from "./utils/jwtConfiguration";
 import dotenv from "dotenv";
@@ -82,7 +82,7 @@ app.options("*", cors(corsOptions));
 jwtSecret();
 app.use(express.json({limit:"128kb"}));
 app.use(cookieParser());
-app.use(["/api/auth","/api/admin","/api/student-portal","/api/result-releases"],(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
+app.use(["/api/auth","/api/admin","/api/student-portal"],(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 
 app.use((req, res, next) => {
   try {
@@ -109,7 +109,6 @@ app.get("/api", (_req: Request, res: Response) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/admin/academic-rollover", academicRolloverRoutes);
 app.use("/api/student-portal",studentPortalRoutes);
-app.use("/api/result-releases",resultReleaseRoutes);
 app.use("/api/admin/student-accounts",studentAccountsRoutes);
 app.use("/api/admin",accountAdminRoutes);
 app.use("/api/students", studentRoutes);

@@ -2,20 +2,16 @@ import {Router} from "express";
 import {prisma} from "../prisma/client";
 import {authenticate} from "../middlewares/authMiddleware";
 import {requireRole} from "../middlewares/rolesMiddleware";
-import {studentOverview,studentGrades,studentCard,releaseSubject} from "../services/studentPortal.service";
-import {issueAccountAccess,safeUserSelect,accessError} from "../services/accountAccess.service";
+import {studentOverview,studentMarks,studentAttendance,studentCard} from "../services/studentPortal.service";
+import {issueAccountAccess,safeUserSelect} from "../services/accountAccess.service";
 export const studentPortalRoutes=Router();
 studentPortalRoutes.use(authenticate,requireRole(["STUDENT"]));
 const handle=(fn:any)=>async(req:any,res:any)=>{try{res.setHeader("Cache-Control","no-store");return res.json(await fn(req));}catch(e:any){return res.status(e.status??503).json({message:e.status?e.message:"This information is temporarily unavailable. Try again."});}};
 studentPortalRoutes.get("/overview",handle((req:any)=>studentOverview(prisma,req.user.id)));
-studentPortalRoutes.get("/grades",handle((req:any)=>studentGrades(prisma,req.user.id,Number(req.query.termId))));
+studentPortalRoutes.get("/grades",handle((req:any)=>studentMarks(prisma,req.user.id,Number(req.query.termId))));
+studentPortalRoutes.get("/attendance",handle((req:any)=>studentAttendance(prisma,req.user.id,Number(req.query.termId))));
 studentPortalRoutes.get("/report-cards",handle(async(req:any)=>(await studentOverview(prisma,req.user.id)).reportCards));
 studentPortalRoutes.get("/report-cards/:termId",handle((req:any)=>studentCard(prisma,req.user.id,Number(req.params.termId))));
-export const resultReleaseRoutes=Router();
-resultReleaseRoutes.use(authenticate,requireRole(["ADMIN","TEACHER"]));
-resultReleaseRoutes.get("/options",handle(async(req:any)=>{const grants=await prisma.teacherSubject.findMany({where:{isActive:true,class:{isArchived:false},...(req.user.role==="TEACHER"?{teacherId:req.user.id}:{})},select:{class:{select:{id:true,name:true}},subject:{select:{id:true,name:true}}}});const classes=[...new Map(grants.map(x=>[x.class.id,x.class])).values()];const terms=await prisma.term.findMany({where:{classId:{in:classes.map(x=>x.id)}},select:{id:true,classId:true,name:true,academicYear:true},orderBy:{startDate:"desc"}});return {classes,terms,grants};}));
-resultReleaseRoutes.post("/release",handle((req:any)=>releaseSubject(prisma,req.user,{termId:Number(req.body.termId),subjectId:Number(req.body.subjectId),confirmation:req.body.confirmation})));
-resultReleaseRoutes.post("/:id/withdraw",handle(async(req:any)=>{const record=await prisma.studentGradeRelease.findUnique({where:{id:req.params.id}});if(!record)throw accessError("Release not found",404);const term=await prisma.term.findUnique({where:{id:record.termId}});if(req.user.role!=="ADMIN"&&!await prisma.teacherSubject.findFirst({where:{teacherId:req.user.id,classId:term!.classId,subjectId:record.subjectId,isActive:true}}))throw accessError("Not authorized",403);if(req.body.confirmation!=="WITHDRAW RESULTS")throw accessError("Confirm WITHDRAW RESULTS");await prisma.$transaction([prisma.studentGradeRelease.update({where:{id:record.id},data:{revokedAt:new Date()}}),prisma.auditLog.create({data:{actorUserId:String(req.user.id),actorRole:req.user.role,action:"REPORT_CARDS_UNPUBLISHED",entityType:"StudentGradeRelease",entityId:record.id}})]);return {message:"Assignment release withdrawn. Published report cards are unchanged. The original release snapshot is retained."};}));
 export const accountAdminRoutes=Router();
 // This router is mounted at the shared /api/admin prefix. The administrator check is attached to each
 // address, never to the router, so it cannot refuse attendance officers on /api/admin/attendance.

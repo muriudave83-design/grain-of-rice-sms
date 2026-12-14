@@ -29,9 +29,11 @@ test("administrator and parent report cards expose only the three official atten
 });
 
 test("student and parent views expose official versus draft attendance state", () => {
-  const student = read("src/pages/student/StudentAttendance.jsx");
+  const student = read("src/pages/student/StudentPortal.jsx");
   const parent = read("src/pages/parent/attendance/ParentAttendanceSummary.jsx");
-  assert.match(student, /percentage == null \? "Not available"/);
-  assert.match(student, /still draft and are excluded from official totals/);
+  assert.match(student, /Only registers confirmed by the school are counted/);
+  assert.match(student, /A day without a record is not an absence/);
+  assert.match(student, /Not yet confirmed/);
+  assert.match(student, /Being checked/);
   assert.match(parent, /Draft; excluded from official reports/);
 });

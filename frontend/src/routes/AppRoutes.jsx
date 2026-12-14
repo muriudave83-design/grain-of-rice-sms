@@ -1,7 +1,6 @@
 import AcademicRollover from "../pages/admin/AcademicRollover";
 import AccountAccess from "../pages/AccountAccess";
 import StudentAccess from "../pages/admin/StudentAccess";
-import ReleaseResults from "../pages/teacher/ReleaseResults";
 import {StudentGrades,StudentPublishedCard} from "../pages/student/StudentPortal";
 import React from "react";
 import { createBrowserRouter, Navigate, Route, RouterProvider, Routes } from "react-router-dom";
@@ -179,7 +178,6 @@ function RoutedApp() {
     <Routes>
 <Route path="/account-access" element={<AccountAccess/>}/>
 <Route element={<ProtectedRoute allowedRoles={["ADMIN"]}/>}> <Route path="/dashboard/admin/academic-rollover" element={<AcademicRollover/>}/></Route>
-<Route element={<ProtectedRoute allowedRoles={["ADMIN","TEACHER"]}/>}> <Route path="/release-results" element={<ReleaseResults/>}/> </Route>
 
         <Route path="/teacher/gradebook" element={<div>TEST PAGE</div>} />
 

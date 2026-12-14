@@ -32,7 +32,6 @@ export default function SidebarNav() {
     <nav className="p-3">
 <NavLink to="/dashboard/admin/student-access" className={linkClass}>Pupil accounts</NavLink>
 {ROLLOVER_ENABLED && <NavLink to="/dashboard/admin/academic-rollover" className={linkClass}>Academic Year Rollover</NavLink>}
-<NavLink to="/release-results" className={linkClass}>Release student results</NavLink>
 
       {/* DASHBOARD */}
       <NavLink to={BASE_PATH} end className={linkClass}>

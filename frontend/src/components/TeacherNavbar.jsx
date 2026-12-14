@@ -38,7 +38,6 @@ export default function TeacherNavbar() {
 
       {/* LEFT: NAV LINKS */}
       <div className="flex gap-3">
-<Link to="/release-results" className={linkClass("/release-results")}>Release student results</Link>
         <Link
           to="/teacher/classes"
           className={linkClass("/teacher/classes")}

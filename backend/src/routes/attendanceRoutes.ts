@@ -13,7 +13,6 @@ import { getParentAttendanceSummary } from "../controllers/attendance/getParentA
 
 import {
   getParentAttendance,
-  getStudentAttendanceSummary,
   getAttendanceReport,
   getStudentAbsenceCount,
 } from "../controllers/attendance.controller";
@@ -219,26 +218,8 @@ router.get(
 );
 
 /* =========================================================
-   STUDENT ACCESS
+   ABSENCE COUNT (pupils read their own attendance at /api/student-portal/attendance)
 ========================================================= */
-
-// STUDENT attendance summary
-router.get(
-  "/student",
-  authenticate,
-  requireRole([Role.STUDENT]),
-  asyncHandler(async (req, res) => {
-    try {
-      return await getStudentAttendanceSummary(req, res);
-    } catch (err) {
-      (void ["Student attendance error:",err], console.error("School operation event: attendanceRoutes.ts"));
-
-      return res.status(500).json({
-        message: "Could not load student attendance",
-      });
-    }
-  })
-);
 
 // ABSENCE COUNT (administrators only: the pupil is chosen by the request)
 router.get(
