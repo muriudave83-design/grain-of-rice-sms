@@ -95,7 +95,7 @@ export class AttendanceSessionService {
   // SUBMIT SESSION
   // =========================
   static async submitSession(sessionId: number, teacherId: number) {
-    return prisma.$transaction(async (tx) => {
+    const updated = await prisma.$transaction(async (tx) => {
       const session = await tx.attendanceSession.findUnique({
         where: { id: sessionId },
         include: {
@@ -127,35 +127,35 @@ export class AttendanceSessionService {
         data: { status: AttendanceSessionStatus.SUBMITTED },
       });
       if (closed.count !== 1) throw { status: 409, message: "Attendance already submitted" };
-      const updated = await tx.attendanceSession.findUniqueOrThrow({ where: { id: sessionId } });
+      return tx.attendanceSession.findUniqueOrThrow({ where: { id: sessionId } });
+    });
+    // Written after the register is released: it uses its own connection, and saves may be waiting on this one.
+    await createAuditLog({
+      action: AuditAction.ATTENDANCE_SUBMITTED,
+      entityType: "AttendanceSession",
+      entityId: String(updated.id),
+      actorUserId: String(teacherId),
+      actorRole: "TEACHER",
+      metadata: {
+        classId: updated.classId,
+        date: updated.date,
+      },
+    });
 
-      await createAuditLog({
-        action: AuditAction.ATTENDANCE_SUBMITTED,
-        entityType: "AttendanceSession",
-        entityId: String(updated.id),
-        actorUserId: String(teacherId),
-        actorRole: "TEACHER",
+    try {
+      NotificationService.emitEvent({
+        name: "attendance.submit",
+        occurredAt: new Date(),
+        actor: { userId: teacherId, role: "TEACHER" },
+        entity: { type: "AttendanceSession", id: updated.id },
         metadata: {
           classId: updated.classId,
           date: updated.date,
         },
       });
+    } catch {}
 
-      try {
-        NotificationService.emitEvent({
-          name: "attendance.submit",
-          occurredAt: new Date(),
-          actor: { userId: teacherId, role: "TEACHER" },
-          entity: { type: "AttendanceSession", id: updated.id },
-          metadata: {
-            classId: updated.classId,
-            date: updated.date,
-          },
-        });
-      } catch {}
-
-      return updated;
-    });
+    return updated;
   }
 
   // =========================
