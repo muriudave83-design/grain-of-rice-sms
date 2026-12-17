@@ -37,7 +37,7 @@ export default function TermManagement() {
     try {
       const token = localStorage.getItem("token");
 
-      const res = await fetch(`${API_URL}/terms`, {
+      const res = await fetch(`${API_URL}/terms?prepared=true`, {
         credentials: "include",
         headers: {
           Authorization: `Bearer ${token}`,
@@ -523,7 +523,11 @@ async function startNewTerm() {
               </div>
 
               <div className="text-sm">
-                {t.isLocked ? (
+                {!t.isLocked && !t.isActive ? (
+                  <span className="text-amber-700 font-semibold">
+                    Prepared, not open
+                  </span>
+                ) : t.isLocked ? (
                   <span className="text-red-600 font-semibold">
                     Locked
                   </span>

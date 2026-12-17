@@ -1,29 +1,319 @@
-import React,{useEffect,useState,useRef} from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import api from "../../services/apiClient";
-const empty={sourceYear:"",destinationYear:"",term:{name:"",startDate:"",endDate:""},mappings:[],exceptions:[],teaching:[]};
-const labels=["Academic year configuration","Class promotion mapping","Student exceptions and graduation","Teacher and subject assignment review","Preview and validation","Administrator confirmation","Execution results and audit history"];
-export default function AcademicRollover(){
- const [o,S]=useState(null),[p,P]=useState(empty),[step,T]=useState(0),[op,O]=useState(null),[history,H]=useState([]),[error,E]=useState(""),[busy,B]=useState(false),[confirm,C]=useState("");const gate=useRef(false);const key="grain-rollover-original-operation";
- const run=async fn=>{if(gate.current)return;gate.current=true;B(true);E("");try{await fn();}catch(e){E(e.response?.data?.message||(/^(No saved operation|Recover the saved original)/.test(e.message??"")?e.message:"Outcome not confirmed. Recover the original operation before retrying. Do not create a replacement operation.")||"Outcome not confirmed. Recover the original operation before retrying.");}finally{gate.current=false;B(false);}};
- useEffect(()=>{let active=true;Promise.all([api.get("/admin/academic-rollover/options"),api.get("/admin/academic-rollover/history")]).then(([a,h])=>{if(active){S(a.data);H(h.data);}}).catch(()=>active&&E("Unable to load configuration. Refresh to retry; nothing has changed."));return()=>{active=false;};},[]);
- const recover=id=>run(async()=>{id=id||localStorage.getItem(key);if(!id)throw Error("No saved operation. Create a preview first.");const r=await api.get(`/admin/academic-rollover/${encodeURIComponent(id)}`);O(r.data);P(r.data.plan);T(r.data.status==="COMPLETED"?6:4);localStorage.setItem(key,id);});
- const preview=()=>run(async()=>{if(localStorage.getItem(key)&&!op)throw Error("Recover the saved original operation before creating another preview.");const id=op?.id||crypto.randomUUID();localStorage.setItem(key,id);const r=await api.post("/admin/academic-rollover/preview",{commandId:id,plan:p});O(r.data);T(4);});
- const execute=()=>run(async()=>{const r=await api.post(`/admin/academic-rollover/${op.id}/execute`,{previewHash:op.previewHash,confirmation:confirm});O(r.data);T(6);});
- const restart=()=>{if(!window.confirm("Begin a new reviewed plan? First recover any uncertain original operation. Old previews remain in audit history."))return;localStorage.removeItem(key);O(null);P(empty);T(0);C("");};
- const cls=id=>o?.classes.find(c=>c.id===id)?.name||"No destination";
- const select=(label,value,list,change)=><label className="block" key={label}>{label}<select aria-label={label} value={value||""} onChange={e=>change(e.target.value)}><option value="">Select</option>{list.map(x=><option key={x.id} value={x.id}>{x.name}</option>)}</select></label>;
- const classes=o?.classes||[],students=o?.students||[];
- const destinations=[...new Set([...p.mappings.map(x=>x.destinationClassId),...p.exceptions.filter(x=>["PROMOTE","REPEAT"].includes(x.action)).map(x=>x.destinationClassId)])].filter(Boolean);
- const exception=(s,patch)=>P({...p,exceptions:[...p.exceptions.filter(x=>x.studentId!==s.id),{studentId:s.id,action:"PROMOTE",destinationClassId:s.classId,...p.exceptions.find(x=>x.studentId===s.id),...patch}]});
- return <main className="p-6 bg-white text-slate-900 max-w-5xl mx-auto space-y-4"><h1>Academic Year Rollover</h1><p>Step {step+1} of 7: {labels[step]}</p><p>Previous records and student accounts are retained. No changes occur until final confirmation.</p>{error&&<p role="alert">{error}</p>}<button disabled={busy} onClick={()=>recover()}>Recover original operation</button> <button disabled={busy} onClick={restart}>Start reviewed new plan</button>
- {!o?<p>Loading configuration...</p>:<section className="space-y-3">
- {step===0&&<>{select("Source academic year",p.sourceYear,[...new Set(o.terms.map(x=>x.academicYear))].map(y=>({id:y,name:y})),v=>P({...p,sourceYear:v}))}<label>Destination academic year<input aria-label="Destination academic year" value={p.destinationYear} onChange={e=>P({...p,destinationYear:e.target.value})}/></label>{["name","startDate","endDate"].map(k=><label className="block" key={k}>{k==="name"?"New term name":k==="startDate"?"Term start date":"Term end date"}<input aria-label={k} type={k==="name"?"text":"date"} value={p.term[k]} onChange={e=>P({...p,term:{...p.term,[k]:e.target.value}})}/></label>)}{o.terms.filter(t=>t.academicYear===p.sourceYear).map(t=><p key={t.id}>{cls(t.classId)} / {t.name}: {t.isLocked&&!t.isActive?"Closed and locked":"Blocked: complete publication, close and lock using Terms first"}</p>)}</>}
- {step===1&&[...new Set(students.map(s=>s.classId))].filter(Boolean).map(id=>select(`Destination for ${cls(id)}`,p.mappings.find(x=>x.sourceClassId===id)?.destinationClassId,classes,v=>P({...p,mappings:[...p.mappings.filter(x=>x.sourceClassId!==id),{sourceClassId:id,destinationClassId:Number(v)}]})))}
- {step===2&&<><p>Default is mapped promotion. Graduation or leaving never deactivates an account.</p>{students.map(s=>{const ex=p.exceptions.find(x=>x.studentId===s.id);return <div key={s.id}><p>{s.firstName} {s.lastName} / {cls(s.classId)}</p>{select(`Decision for ${s.firstName} ${s.lastName}`,ex?.action||"DEFAULT",[{id:"DEFAULT",name:"Mapped promotion"},{id:"PROMOTE",name:"Individual promotion"},{id:"REPEAT",name:"Repeat"},{id:"GRADUATE",name:"Graduate"},{id:"LEAVE",name:"Leave school"}],v=>v==="DEFAULT"?P({...p,exceptions:p.exceptions.filter(x=>x.studentId!==s.id)}):exception(s,{action:v}))}{ex&&["PROMOTE","REPEAT"].includes(ex.action)&&select(`Individual destination for ${s.firstName} ${s.lastName}`,ex.destinationClassId,classes,v=>exception(s,{destinationClassId:Number(v)}))}</div>;})}</>}
- {step===3&&<>{destinations.flatMap(id=>(classes.find(c=>c.id===id)?.classSubjects||[]).map(cs=>select(`Teacher ${cls(id)} / ${o.subjects.find(x=>x.id===cs.subjectId)?.name}`,p.teaching.find(x=>x.classId===id&&x.subjectId===cs.subjectId)?.teacherId,o.teachers,v=>P({...p,teaching:[...p.teaching.filter(x=>x.classId!==id||x.subjectId!==cs.subjectId),{classId:id,subjectId:cs.subjectId,teacherId:Number(v)}]}))))}<button disabled={busy} onClick={preview}>Create frozen preview</button></>}
- {step===4&&op&&<><p>Original operation: {op.id}</p><p>{Object.entries(op.preview.counts).map(([k,v])=>`${k}: ${v}`).join("; ")}</p>{op.preview.errors.map((x,i)=><p role="alert" key={i}>Blocked: {x}</p>)}{op.preview.warnings.map((x,i)=><p key={i}>{x}</p>)}<ul>{op.preview.rows.map(s=><li key={s.studentId}>{s.name}: {cls(s.sourceClassId)} to {s.destinationClassId?cls(s.destinationClassId):s.action}</li>)}</ul><button disabled={busy||op.preview.errors.length>0} onClick={()=>T(5)}>Continue to administrator confirmation</button></>}
- {step===5&&op&&<><p>Type ROLLOVER {op.sourceYear} TO {op.destinationYear}. No old marks or attendance will be copied.</p><input aria-label="Rollover confirmation" value={confirm} onChange={e=>C(e.target.value)}/><button disabled={busy||confirm!==`ROLLOVER ${op.sourceYear} TO ${op.destinationYear}`} onClick={execute}>Execute confirmed rollover once</button></>}
- {step===6&&op&&<><p role="status">{op.status==="COMPLETED"?"Rollover completed. Original result recovered safely.":"Not completed"}</p><pre>{JSON.stringify(op.result,null,2)}</pre><p>Corrections after completion require audited forward changes. Never delete enrollment or academic history.</p></>}
- {step<3&&<button disabled={busy} onClick={()=>T(step+1)}>Next</button>}{step>0&&step<4&&<button disabled={busy} onClick={()=>T(step-1)}>Back</button>}
- </section>}<h2>Operation history</h2><ul>{history.map(h=><li key={h.id}>{h.sourceYear} to {h.destinationYear}: {h.status} <button disabled={busy} onClick={()=>recover(h.id)}>View original operation</button></li>)}</ul></main>;
+
+const BASE = "/admin/academic-rollover";
+const ACTIONS = { PROMOTE: "Move up", REPEAT: "Repeat", GRADUATE: "Graduate", LEAVE: "Leave the school", HOLD: "Hold" };
+const NEEDS_CLASS = ["PROMOTE", "REPEAT"];
+const errorText = (error) => error.response?.data?.message || "The result is not confirmed. Refresh this page and check before trying again.";
+const newId = () => crypto.randomUUID();
+const nameOf = (pupil) => `${pupil.firstName} ${pupil.lastName ?? ""}`.trim();
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const dayOf = (value) => (value ? String(value).slice(0, 10) : "");
+
+const field = "mt-1 block w-full rounded border p-2";
+const button = "rounded bg-blue-600 px-4 py-2 text-white disabled:opacity-50";
+const quiet = "rounded border px-3 py-1 text-sm disabled:opacity-50";
+
+function Section({ title, intro, children }) {
+  return (
+    <section className="space-y-3 rounded border bg-white p-4">
+      <h2 className="text-lg font-semibold">{title}</h2>
+      {intro && <p className="text-sm text-slate-600">{intro}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** The button stays off until the exact words are typed. */
+function TypedConfirmation({ words, label, busy, disabled, onConfirm }) {
+  const [typed, setTyped] = useState("");
+  return (
+    <div className="flex flex-wrap items-end gap-3">
+      <label className="block text-sm font-medium">Type {words} to confirm
+        <input className={field} value={typed} autoComplete="off" disabled={busy} onChange={(event) => setTyped(event.target.value)} />
+      </label>
+      <button type="button" className={button} disabled={busy || disabled || typed !== words} onClick={() => onConfirm(typed)}>{label}</button>
+    </div>
+  );
+}
+
+function ClassSelect({ label, value, classes, disabled, onChange }) {
+  return (
+    <select aria-label={label} className="rounded border p-2" value={value ?? ""} disabled={disabled} onChange={(event) => onChange(event.target.value ? Number(event.target.value) : null)}>
+      <option value="">Choose a class</option>
+      {classes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
+    </select>
+  );
+}
+
+function PrepareYear({ year, terms, busy, act }) {
+  const prepared = terms.filter((term) => term.academicYear === year);
+  const [dates, setDates] = useState(() => ["Term 1", "Term 2", "Term 3"].map((name) => {
+    const existing = prepared.find((term) => term.name === name);
+    return { name, startDate: dayOf(existing?.startDate), endDate: dayOf(existing?.endDate) };
+  }));
+  const [seen, setSeen] = useState(null);
+  const body = { academicYear: year, terms: dates.filter((term) => term.startDate || term.endDate) };
+  const change = (name, key, value) => { setSeen(null); setDates(dates.map((term) => (term.name === name ? { ...term, [key]: value } : term))); };
+  return (
+    <Section title={`1. Prepare ${year}`} intro="Enter the dates of the terms you know. This makes the terms for every class but does not open them, and no pupil moves.">
+      {dates.map((term) => (
+        <div key={term.name} className="flex flex-wrap items-end gap-3">
+          <span className="w-16 pb-2 text-sm font-medium">{term.name}</span>
+          <label className="text-sm">Starts<input type="date" aria-label={`${term.name} starts`} className={field} value={term.startDate} disabled={busy} onChange={(event) => change(term.name, "startDate", event.target.value)} /></label>
+          <label className="text-sm">Ends<input type="date" aria-label={`${term.name} ends`} className={field} value={term.endDate} disabled={busy} onChange={(event) => change(term.name, "endDate", event.target.value)} /></label>
+        </div>
+      ))}
+      <button type="button" className={quiet} disabled={busy || !body.terms.length} onClick={() => act(async () => { setSeen((await api.post(`${BASE}/year/preview`, body)).data); })}>Check these dates</button>
+      {seen && (
+        <div className="space-y-2 text-sm">
+          <p>{plural(seen.create.length, "class term")} will be made, {seen.change.length} will have new dates and {seen.unchanged} stay as they are.</p>
+          {seen.reminders.map((text) => <p key={text}>Reminder: {text}</p>)}
+          {seen.conflicts.map((text) => <p key={text} role="alert" className="text-red-700">{text}</p>)}
+          {seen.conflicts.length === 0 && seen.create.length + seen.change.length > 0 && (
+            <TypedConfirmation words={seen.confirmation} label={`Prepare ${year}`} busy={busy} onConfirm={(confirmation) => act(async () => {
+              const { data } = await api.post(`${BASE}/year/prepare`, { ...body, confirmation });
+              setSeen(null);
+              return `${year} is prepared: ${data.created} class terms made, ${data.changed} changed. Nothing is open yet.`;
+            }, true)} />
+          )}
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function PupilDecision({ pupil, decision, classes, className, busy, onChange }) {
+  return (
+    <tr className="border-t align-top">
+      <td className="p-2">{nameOf(pupil)}<span className="block text-xs text-slate-500">{className}</span></td>
+      <td className="p-2">
+        <select aria-label={`Decision for ${nameOf(pupil)}`} className="rounded border p-2" value={decision?.action ?? ""} disabled={busy}
+          onChange={(event) => onChange(event.target.value ? { ...decision, action: event.target.value, destinationClassId: event.target.value === "REPEAT" ? pupil.classId : null } : null)}>
+          <option value="">Same as the class</option>
+          {Object.entries(ACTIONS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </td>
+      <td className="p-2">{NEEDS_CLASS.includes(decision?.action) && <ClassSelect label={`Class for ${nameOf(pupil)}`} value={decision.destinationClassId} classes={classes} disabled={busy} onChange={(destinationClassId) => onChange({ ...decision, destinationClassId })} />}</td>
+      <td className="p-2">{decision && <input aria-label={`Reason for ${nameOf(pupil)}`} placeholder={decision.action === "REPEAT" ? "Reason (needed)" : "Reason"} className="w-full rounded border p-2" value={decision.reason ?? ""} disabled={busy} onChange={(event) => onChange({ ...decision, reason: event.target.value })} />}</td>
+    </tr>
+  );
+}
+
+function Preview({ op, busy, onConfirm, onDecide }) {
+  const { preview } = op;
+  const [checked, setChecked] = useState(false);
+  const [open, setOpen] = useState(null);
+  const held = preview.rows.filter((row) => row.action === "HOLD");
+  const graduating = preview.rows.filter((row) => row.action === "GRADUATE");
+  const leaving = preview.rows.filter((row) => row.action === "LEAVE");
+  const list = (rows) => (
+    <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto text-sm">
+      {rows.map((row) => <li key={row.studentId}>{row.name}, {row.sourceClassName ?? "no class"}{row.destinationClassName ? ` to ${row.destinationClassName}` : ""}{row.action === "REPEAT" ? " (repeating)" : ""}{row.notes.length ? <span className="text-slate-500"> ({row.notes.join(". ")})</span> : null}</li>)}
+    </ul>
+  );
+  return (
+    <Section title="3. Check the preview" intro="Nothing has moved yet.">
+      <p className="font-medium">{preview.total} pupils: {preview.moving} will change and {preview.counts.HOLD} are held.</p>
+      <table className="text-sm"><tbody>
+        {preview.destinations.map((entry) => (
+          <tr key={entry.classId} className="border-t">
+            <td className="p-2">{entry.className} in {op.destinationYear}</td>
+            <td className="p-2">{plural(entry.incoming, "pupil")}</td>
+            <td className="p-2"><button type="button" className={quiet} aria-expanded={open === entry.classId} onClick={() => setOpen(open === entry.classId ? null : entry.classId)}>{open === entry.classId ? "Hide names" : "Show names"}</button></td>
+          </tr>
+        ))}
+        <tr className="border-t"><td className="p-2">Graduating</td><td className="p-2">{plural(graduating.length, "pupil")}</td><td className="p-2">{graduating.length > 0 && <button type="button" className={quiet} aria-expanded={open === "graduate"} onClick={() => setOpen(open === "graduate" ? null : "graduate")}>{open === "graduate" ? "Hide names" : "Show names"}</button>}</td></tr>
+        {leaving.length > 0 && <tr className="border-t"><td className="p-2">Leaving the school</td><td className="p-2">{plural(leaving.length, "pupil")}</td><td className="p-2">{leaving.map((row) => row.name).join(", ")}</td></tr>}
+      </tbody></table>
+      {open && list(open === "graduate" ? graduating : preview.rows.filter((row) => row.destinationClassId === open))}
+      {held.length > 0 && (
+        <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
+          <h3 className="font-semibold">Held for a decision: {held.length}</h3>
+          <p>Everyone else can move without them. You can place a held pupil now or after the move.</p>
+          <ul className="mt-2 space-y-2">{held.map((row) => (
+            <li key={row.studentId} className="flex flex-wrap items-center gap-2"><span>{row.name}, {row.sourceClassName ?? "no class"}: {row.reason}</span>
+              {row.verified && <button type="button" className={quiet} disabled={busy} onClick={() => onDecide(row)}>Decide now</button>}</li>
+          ))}</ul>
+        </div>
+      )}
+      {preview.reminders.length > 0 && (
+        <div className="text-sm"><h3 className="font-semibold">Unfinished work in {op.sourceYear}</h3><p>These are reminders. They do not stop the move, and this work can still be finished afterwards while the {op.sourceYear} term is open.</p>
+          <ul className="mt-1 list-disc pl-5">{preview.reminders.map((text) => <li key={text}>{text}</li>)}</ul></div>
+      )}
+      {preview.errors.map((text) => <p key={text} role="alert" className="text-sm text-red-700">{text}</p>)}
+      {preview.errors.length === 0 && preview.moving > 0 && (
+        <div className="space-y-3 border-t pt-3">
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={checked} disabled={busy} onChange={(event) => setChecked(event.target.checked)} />
+            I have checked this: {preview.moving} pupils change, of whom {preview.counts.GRADUATE} graduate and {preview.counts.LEAVE} leave, and {preview.counts.HOLD} are held.</label>
+          <TypedConfirmation words={preview.confirmation} label="Move pupils" busy={busy} disabled={!checked} onConfirm={onConfirm} />
+        </div>
+      )}
+    </Section>
+  );
+}
+
+function HeldPupils({ held, year, classes, busy, act }) {
+  const [choices, setChoices] = useState({});
+  if (!held.length) return <Section title="Held pupils"><p className="text-sm">No pupil is waiting for a {year} class.</p></Section>;
+  const change = (id, patch) => setChoices({ ...choices, [id]: { ...choices[id], ...patch } });
+  return (
+    <Section title={`Held pupils: ${held.length}`} intro={`These pupils are not in ${year} yet. Their earlier records are safe.`}>
+      {held.map((pupil) => {
+        const choice = { action: "PROMOTE", destinationClassId: pupil.suggestion?.destinationClassId ?? null, reason: "", ...choices[pupil.studentId] };
+        const ready = choice.reason.trim() && (!NEEDS_CLASS.includes(choice.action) || choice.destinationClassId);
+        return (
+          <div key={pupil.studentId} className="flex flex-wrap items-center gap-2 border-t pt-2 text-sm">
+            <span className="min-w-48">{pupil.name}, {pupil.class?.name ?? "no class"}</span>
+            <select aria-label={`Decision for ${pupil.name}`} className="rounded border p-2" value={choice.action} disabled={busy} onChange={(event) => change(pupil.studentId, { action: event.target.value, ...(event.target.value === "REPEAT" ? { destinationClassId: pupil.class?.id ?? null } : {}) })}>
+              {Object.entries(ACTIONS).filter(([key]) => key !== "HOLD").map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+            </select>
+            {NEEDS_CLASS.includes(choice.action) && <ClassSelect label={`Class for ${pupil.name}`} value={choice.destinationClassId} classes={classes} disabled={busy} onChange={(destinationClassId) => change(pupil.studentId, { destinationClassId })} />}
+            <input aria-label={`Reason for ${pupil.name}`} placeholder="Reason" className="rounded border p-2" value={choice.reason} disabled={busy} onChange={(event) => change(pupil.studentId, { reason: event.target.value })} />
+            <button type="button" className={quiet} disabled={busy || !ready} onClick={() => {
+              if (!window.confirm(`${ACTIONS[choice.action]}: ${pupil.name}${NEEDS_CLASS.includes(choice.action) ? `, ${classes.find((entry) => entry.id === choice.destinationClassId)?.name} in ${year}` : ""}?`)) return;
+              act(async () => { await api.post(`${BASE}/place`, { studentId: pupil.studentId, ...choice }); return `${pupil.name} is placed.`; }, true);
+            }}>Save</button>
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+function Terms({ terms, busy, act }) {
+  const [closing, setClosing] = useState(null);
+  return (
+    <Section title="Open and close terms" intro="Opening lets teachers enter work. Closing makes a term read-only. Unfinished work never stops you from opening the next term.">
+      {terms.map((term) => {
+        const key = `${term.name} ${term.academicYear}`;
+        const body = { academicYear: term.academicYear, name: term.name };
+        const send = (open, confirmation) => act(async () => {
+          const { data } = await api.post(`${BASE}/term/${open ? "open" : "close"}`, { ...body, confirmation });
+          setClosing(null);
+          return `${key} is ${open ? "open" : "closed"} for ${data.classes} classes.`;
+        }, true);
+        return (
+          <div key={key} className="space-y-2 border-t pt-2 text-sm">
+            <p><span className="font-medium">{key}</span>: {[[term.prepared, "prepared, not open"], [term.open, "open"], [term.closed, "closed"]].filter(([count]) => count).map(([count, label]) => `${count} ${count === 1 ? "class" : "classes"} ${label}`).join(", ")}</p>
+            {term.prepared > 0 && <TypedConfirmation words={`OPEN ${term.name.toUpperCase()} ${term.academicYear}`} label="Open" busy={busy} onConfirm={(words) => send(true, words)} />}
+            {term.open > 0 && closing?.key !== key && <button type="button" className={quiet} disabled={busy} onClick={() => act(async () => { setClosing({ key, ...(await api.post(`${BASE}/term/reminders`, body)).data }); })}>Close this term</button>}
+            {term.open > 0 && closing?.key === key && <>
+              {closing.reminders.map((text) => <p key={text}>Reminder: {text}</p>)}
+              <TypedConfirmation words={`CLOSE ${term.name.toUpperCase()} ${term.academicYear}`} label="Close" busy={busy} onConfirm={(words) => send(false, words)} />
+            </>}
+          </div>
+        );
+      })}
+    </Section>
+  );
+}
+
+export default function AcademicRollover() {
+  const [options, setOptions] = useState(null);
+  const [history, setHistory] = useState([]);
+  const [choices, setChoices] = useState({});
+  const [decisions, setDecisions] = useState({});
+  const [filter, setFilter] = useState({ classId: "", text: "" });
+  const [op, setOp] = useState(null);
+  const [message, setMessage] = useState({ text: "", bad: false });
+  const [busy, setBusy] = useState(false);
+  const gate = useRef(false);
+
+  const load = useCallback(async () => {
+    const [next, past] = await Promise.all([api.get(`${BASE}/options`), api.get(`${BASE}/history`)]);
+    setOptions(next.data);
+    setHistory(past.data);
+    // Suggestions fill the form. A class whose next grade is unclear stays empty until the administrator chooses.
+    setChoices((current) => Object.keys(current).length ? current : Object.fromEntries(next.data.classes.map(({ id, suggestion }) => [id, { action: suggestion.action === "UNCLEAR" ? "" : suggestion.action, destinationClassId: suggestion.destinationClassId }])));
+  }, []);
+  useEffect(() => { load().catch((error) => setMessage({ text: errorText(error), bad: true })); }, [load]);
+
+  /** One request at a time, so a double click cannot send anything twice. */
+  async function act(work, refresh = false) {
+    if (gate.current) return;
+    gate.current = true;
+    setBusy(true);
+    setMessage({ text: "", bad: false });
+    try {
+      const text = await work();
+      if (refresh) await load();
+      setMessage({ text: text ?? "", bad: false });
+    } catch (error) {
+      setMessage({ text: errorText(error), bad: true });
+    } finally {
+      gate.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (!options) return <p role="status" className="p-4">{message.text || "Loading"}</p>;
+
+  const { classes, students, currentYear, nextYear, completed, held, terms } = options;
+  const done = completed && completed.destinationYear === currentYear;
+  const classNames = Object.fromEntries(classes.map((entry) => [entry.id, entry.name]));
+  const ready = terms.some((term) => term.academicYear === nextYear);
+  const changed = (update) => { setOp(null); update(); };
+  const decide = (studentId, decision) => changed(() => setDecisions((current) => { const next = { ...current }; if (decision) next[studentId] = decision; else delete next[studentId]; return next; }));
+  const text = filter.text.trim().toLowerCase();
+  const shown = students.filter((pupil) => (text || filter.classId) ? (!filter.classId || pupil.classId === Number(filter.classId)) && (!text || `${nameOf(pupil)} ${pupil.admissionNo}`.toLowerCase().includes(text)) : decisions[pupil.id]);
+
+  const preview = () => act(async () => {
+    const plan = {
+      sourceYear: currentYear, destinationYear: nextYear,
+      classes: Object.entries(choices).filter(([, choice]) => choice.action && (choice.action !== "PROMOTE" || choice.destinationClassId)).map(([id, choice]) => ({ sourceClassId: Number(id), ...choice })),
+      decisions: Object.entries(decisions).map(([id, decision]) => ({ studentId: Number(id), ...decision })),
+    };
+    setOp(null);
+    setOp((await api.post(`${BASE}/preview`, { commandId: newId(), plan })).data);
+  });
+  const confirm = (confirmation) => act(async () => {
+    const { data } = await api.post(`${BASE}/${op.id}/execute`, { previewHash: op.previewHash, confirmation, acknowledged: { moving: op.preview.moving, graduating: op.preview.counts.GRADUATE, held: op.preview.counts.HOLD } });
+    setOp(null); setDecisions({}); setChoices({});
+    return `Done. ${data.result.moving} pupils changed and ${data.result.counts.HOLD} are held. ${data.sourceYear} records were not changed. Open Term 1 ${data.destinationYear} when you are ready.`;
+  }, true);
+
+  return (
+    <div className="max-w-5xl space-y-4 text-slate-900">
+      <h1 className="text-xl font-semibold">Academic Year Rollover</h1>
+      <p className="text-sm">The school is working in {currentYear ?? "no year yet"}. Marks, registers and report cards of earlier years always stay where they are.</p>
+      <p role={message.bad ? "alert" : "status"} className={`text-sm font-medium ${message.bad ? "text-red-700" : "text-green-700"}`}>{busy ? "Working" : message.text}</p>
+
+      {done && <HeldPupils key={held.length} held={held} year={currentYear} classes={classes} busy={busy} act={act} />}
+      {nextYear && !done && <PrepareYear key={nextYear} year={nextYear} terms={terms} busy={busy} act={act} />}
+
+      {nextYear && !done && ready && (
+        <Section title="2. Choose where pupils go" intro="Each class starts with the usual next grade. Change any that are wrong. A class left empty is held.">
+          <table className="text-sm"><thead><tr className="text-left"><th className="p-2">Class in {currentYear}</th><th className="p-2">Pupils</th><th className="p-2">Next step</th><th className="p-2">Class in {nextYear}</th></tr></thead><tbody>
+            {classes.filter((entry) => entry.pupils > 0).map((entry) => {
+              const choice = choices[entry.id] ?? { action: "" };
+              return (
+                <tr key={entry.id} className="border-t">
+                  <td className="p-2">{entry.name}</td><td className="p-2">{entry.pupils}</td>
+                  <td className="p-2"><select aria-label={`Next step for ${entry.name}`} className="rounded border p-2" value={choice.action} disabled={busy} onChange={(event) => changed(() => setChoices({ ...choices, [entry.id]: { action: event.target.value, destinationClassId: event.target.value === "PROMOTE" ? entry.suggestion.destinationClassId : null } }))}>
+                    <option value="">Not chosen</option><option value="PROMOTE">Move up</option><option value="GRADUATE">Graduate</option><option value="HOLD">Hold the class</option></select></td>
+                  <td className="p-2">{choice.action === "PROMOTE" && <ClassSelect label={`Next class for ${entry.name}`} value={choice.destinationClassId} classes={classes.filter((item) => item.id !== entry.id)} disabled={busy} onChange={(destinationClassId) => changed(() => setChoices({ ...choices, [entry.id]: { ...choice, destinationClassId } }))} />}
+                    {entry.suggestion.action === "UNCLEAR" && !choice.action && <span className="text-amber-700">{entry.suggestion.reason}</span>}</td>
+                </tr>
+              );
+            })}
+          </tbody></table>
+          <h3 className="pt-2 font-semibold">Pupils who need a different decision</h3>
+          <div className="flex flex-wrap gap-3">
+            <label className="text-sm">Class<select className={field} value={filter.classId} onChange={(event) => setFilter({ ...filter, classId: event.target.value })}><option value="">Any class</option>{classes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
+            <label className="text-sm">Name or admission number<input className={field} value={filter.text} onChange={(event) => setFilter({ ...filter, text: event.target.value })} /></label>
+          </div>
+          {shown.length > 0 && <div className="max-h-96 overflow-auto"><table className="w-full text-sm"><tbody>{shown.map((pupil) => <PupilDecision key={pupil.id} pupil={pupil} decision={decisions[pupil.id]} classes={classes} className={classNames[pupil.classId] ?? "No class"} busy={busy} onChange={(decision) => decide(pupil.id, decision)} />)}</tbody></table></div>}
+          <p className="text-sm">{plural(Object.keys(decisions).length, "pupil")} with their own decision.</p>
+          <button type="button" className={button} disabled={busy} onClick={preview}>Show the preview</button>
+        </Section>
+      )}
+
+      {op && <Preview key={op.id} op={op} busy={busy} onConfirm={confirm} onDecide={(row) => { setFilter({ classId: "", text: "" }); decide(row.studentId, { action: "PROMOTE", destinationClassId: choices[row.sourceClassId]?.destinationClassId ?? null, reason: "" }); }} />}
+
+      <Terms terms={terms} busy={busy} act={act} />
+
+      {history.length > 0 && <Section title="Earlier moves"><ul className="text-sm">{history.map((entry) => <li key={entry.id}>{entry.sourceYear} to {entry.destinationYear}: {entry.result?.moving ?? 0} pupils changed, {entry.result?.counts?.HOLD ?? 0} held, confirmed by {entry.actor?.name ?? "an administrator"} on {new Date(entry.completedAt).toLocaleString()}</li>)}</ul></Section>}
+    </div>
+  );
 }
