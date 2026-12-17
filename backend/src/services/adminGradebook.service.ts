@@ -1,4 +1,5 @@
-import {historicalStudentWhere, historicalScope} from "./historicalEnrollment.service";
+import {termRosterWhere, historicalScope} from "./historicalEnrollment.service";
+import { notPrepared } from "./yearEnrollment.service";
 import { loadAuthoritativeReportResults } from "./authoritativeReport.service";
 
 export async function listAdminGradebookClasses(client: any) {
@@ -23,7 +24,7 @@ export async function getAdminGradebookOptions(client: any, classId: number) {
       orderBy: { subject: { name: "asc" } },
     }),
     client.term.findMany({
-      where: { classId },
+      where: { classId, ...notPrepared },
       select: { id: true, name: true, academicYear: true, isActive: true, isLocked: true, startDate:true,endDate:true },
       orderBy: [{ academicYear: "desc" }, { startDate: "desc" }],
     }),
@@ -73,7 +74,7 @@ export async function getAdminGradebook(client: any, teacherSubjectId: number, t
 
   const [students, assignments] = await Promise.all([
     client.student.findMany({
-      where: historicalStudentWhere(teacherSubject.classId, term),
+      where: await termRosterWhere(client, teacherSubject.classId, term),
       select: { id: true, admissionNo: true, firstName: true, lastName: true },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
     }),
@@ -90,7 +91,7 @@ export async function getAdminGradebook(client: any, teacherSubjectId: number, t
         gradeContributionReviewedAt: true,
         position: true,
         scores: {
-          where: { student: historicalStudentWhere(teacherSubject.classId, term) },
+          where: { student: await termRosterWhere(client, teacherSubject.classId, term) },
           select: { id: true, studentId: true, assignmentId: true, score: true, maxPoints: true },
         },
       },

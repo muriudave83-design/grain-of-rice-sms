@@ -1,13 +1,11 @@
 import { Request, Response } from "express";
 import prisma from "../prisma";
+import { schoolIsLocked, yearPupilSelect } from "../services/yearEnrollment.service";
+import { termsOfPupil } from "../services/teacherDiscipline.service";
 
 // 🔒 GLOBAL LOCK CHECK
 const checkSystemLock = async (res: Response) => {
-  const locked = await prisma.term.findFirst({
-    where: { isLocked: true },
-  });
-
-  if (locked) {
+  if (await schoolIsLocked(prisma)) {
     res.status(400).json({ message: "System locked" });
     return true;
   }
@@ -51,7 +49,7 @@ export const addDiscipline = async (req: Request, res: Response) => {
 
   const student = await prisma.student.findUnique({
     where: { id: parsedStudentId },
-    select: { id: true, classId: true },
+    select: yearPupilSelect,
   });
   if (!student) return res.status(404).json({ message: "Student not found" });
   if (student.classId === null) {
@@ -59,9 +57,11 @@ export const addDiscipline = async (req: Request, res: Response) => {
   }
   const term = await prisma.term.findFirst({
     where: { id: parsedTermId, classId: student.classId },
-    select: { id: true },
+    select: { id: true, academicYear: true, isLocked: true },
   });
-  if (!term) return res.status(400).json({ message: "Term does not belong to the student's class" });
+  if (!term || !(await termsOfPupil(prisma, student, [term])).length) return res.status(400).json({ message: "Term does not belong to the student's class" });
+
+  if (term.isLocked) return res.status(409).json({ message: "This term is closed" });
 
   const record = await prisma.discipline.create({
     data: {

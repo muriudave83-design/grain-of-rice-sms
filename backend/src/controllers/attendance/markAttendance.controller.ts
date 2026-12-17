@@ -3,6 +3,7 @@ import { AttendancePeriod, AttendanceSessionStatus, AttendanceStatus, Role } fro
 import { prisma } from "../../prisma/client";
 import { buildAfternoonCopies, parseClientAttendancePeriod } from "../../services/attendance/attendanceDomain";
 import { resolveAttendanceTermId } from "../../services/attendance/reportAttendance.service";
+import { pupilsInClassYear, registerYear } from "../../services/yearEnrollment.service";
 
 function parseDay(value: unknown) {
   const date = value ? new Date(String(value)) : new Date();
@@ -37,16 +38,14 @@ export async function markAttendance(req: Request, res: Response) {
     if (!(await canManageClass(req.user, classId))) {
       return res.status(403).json({ message: "You are not assigned to this class" });
     }
-    const student = await prisma.student.findFirst({
-      where: { id: studentId, classId, isArchived: false },
-      select: { id: true },
-    });
-    if (!student) return res.status(404).json({ message: "Active student not found in class" });
-
     let session = await prisma.attendanceSession.findFirst({
       where: { classId, date: { gte: day.date, lt: day.nextDay } },
       orderBy: { id: "desc" },
     });
+    const academicYear = await registerYear(prisma, classId, day.date, session?.termId);
+    if (!(await pupilsInClassYear(prisma, classId, academicYear)).some((pupil: any) => pupil.id === studentId)) {
+      return res.status(404).json({ message: `Active student not found in class for ${academicYear}` });
+    }
     if (!session) {
       const termId = await resolveAttendanceTermId(prisma, classId, day.date);
       session = await prisma.attendanceSession.create({
@@ -70,7 +69,8 @@ export async function markAttendance(req: Request, res: Response) {
       create: { studentId, attendanceSessionId: session.id, period, status },
     });
     return res.json(record);
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.status) return res.status(error.status).json({ message: error.message });
     (void ["Mark attendance error:",error], console.error("School operation event: markAttendance.controller.ts"));
     return res.status(500).json({ message: "Internal server error" });
   }
@@ -91,6 +91,9 @@ export async function markAllPresent(req: Request, res: Response) {
       let session = await tx.attendanceSession.findFirst({
         where: { classId, date: { gte: day.date, lt: day.nextDay } }, orderBy: { id: "desc" },
       });
+      const academicYear = await registerYear(tx, classId, day.date, session?.termId);
+      const students = await pupilsInClassYear(tx, classId, academicYear);
+      if (!students.length) throw { status: 409, message: `No pupils are recorded in this class for ${academicYear}` };
       if (!session) {
         const termId = await resolveAttendanceTermId(tx, classId, day.date);
         session = await tx.attendanceSession.create({
@@ -104,7 +107,6 @@ export async function markAllPresent(req: Request, res: Response) {
         const started = await tx.attendanceEntry.count({ where: { attendanceSessionId: session.id, period } });
         if (started === 0) throw { status: 409, message: "Start Afternoon before marking afternoon attendance" };
       }
-      const students = await tx.student.findMany({ where: { classId, isArchived: false }, select: { id: true } });
       for (const student of students) {
         await tx.attendanceEntry.upsert({
           where: { attendanceSessionId_studentId_period: { attendanceSessionId: session.id, studentId: student.id, period } },
@@ -137,9 +139,10 @@ export async function startAfternoonAttendance(req: Request, res: Response) {
       if (session.status !== AttendanceSessionStatus.DRAFT) {
         throw { status: 409, message: "Attendance session is locked" };
       }
+      const pupils = await pupilsInClassYear(tx, classId, await registerYear(tx, classId, day.date, session.termId));
       const morning = await tx.attendanceEntry.findMany({
         where: { attendanceSessionId: session.id, period: AttendancePeriod.MORNING,
-          student: { classId, isArchived: false } },
+          studentId: { in: pupils.map((pupil: any) => pupil.id) } },
       });
       if (morning.length === 0) throw { status: 400, message: "Morning attendance has not been marked" };
       await tx.attendanceEntry.createMany({

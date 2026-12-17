@@ -3,6 +3,7 @@ import {generatePupilPassword} from "../../utils/generatedPassword";
 import {hashPassword} from "../../utils/password";
 import {safeUserSelect} from "../../services/accountAccess.service";
 import { Router } from "express";
+import { yearForNewEnrollment } from "../../services/yearEnrollment.service";
 
 
 import { prisma } from "../../prisma/client";
@@ -253,7 +254,7 @@ router.post("/students", async (req, res) => {
           classId,
         },
       });
-      await tx.studentClassEnrollment.create({ data: { studentId: createdStudent.id, classId, classNameSnapshot: classExists.name, startedAt: new Date(), status: "CURRENT", source: "ADMISSION" } });
+      await tx.studentClassEnrollment.create({ data: { studentId: createdStudent.id, classId, classNameSnapshot: classExists.name, academicYear: await yearForNewEnrollment(tx), startedAt: new Date(), status: "CURRENT", source: "ADMISSION" } });
 
       await attachStudentAccount(tx, req.user!.id, createdStudent, passwordHash);
 
@@ -343,7 +344,8 @@ router.put("/students/:id", async (req, res) => {
     res.json(updated);
   } catch (err) {
 
-    res.status(500).json({ message: "Failed to update student" });
+    const known = (err as any)?.status;
+    res.status(known ?? 500).json({ message: known ? (err as Error).message : "Failed to update student" });
   }
 });
 /**

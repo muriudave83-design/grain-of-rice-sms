@@ -5,6 +5,7 @@ import { prisma } from "../../prisma/client";
 import { createAuditLog } from "../auditLog.service";
 import { AuditAction } from "@prisma/client";
 import { resolveAttendanceTermId, schoolDayRange } from "./reportAttendance.service";
+import { registerYear } from "../yearEnrollment.service";
 
 
 /* ------------------------------------------------------------------ */
@@ -67,6 +68,7 @@ export class AttendanceSessionService {
           };
         }
 
+        await registerYear(tx, classId, date); // refuses a term that is not open yet
         const termId = await resolveAttendanceTermId(tx, classId, date);
         return await tx.attendanceSession.create({
           data: {

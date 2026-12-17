@@ -1,4 +1,4 @@
-import {historicalStudentWhere,historicalTeacherAllowed,resolveHistoricalTerm} from "../services/historicalEnrollment.service";
+import {termRosterWhere,historicalTeacherAllowed,resolveHistoricalTerm} from "../services/historicalEnrollment.service";
 import {safeUserSelect} from "../services/accountAccess.service";
 import {studentOverview,studentCard} from "../services/studentPortal.service";
 import { Router } from "express";
@@ -60,7 +60,7 @@ router.get(
 
       if(!await historicalTeacherAllowed(prisma,req.user!.id,classId,term.id))return res.status(403).json({message:"Not authorized for this historical class/term"});
       const students = await prisma.student.findMany({
-        where: historicalStudentWhere(classId,term),
+        where: await termRosterWhere(prisma, classId,term),
         include: {
           user: {select:safeUserSelect},
         },
@@ -177,7 +177,7 @@ router.post(
       if(term.isLocked||!term.isActive)return res.status(409).json({message:"Closed terms are read-only. Historical published records are preserved."});
       const publishedCount = await prisma.$transaction(async (tx) => {
         const students = await tx.student.findMany({
-          where: historicalStudentWhere(classId,term),
+          where: await termRosterWhere(prisma, classId,term),
           select: { id: true },
         });
         const { resultsByStudent } = await loadAuthoritativeReportResults(tx, {

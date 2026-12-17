@@ -1,13 +1,10 @@
 import { Request, Response } from "express";
 import prisma from "../prisma";
+import { schoolIsLocked } from "../services/yearEnrollment.service";
 
 // 🔒 GLOBAL LOCK CHECK
 const checkSystemLock = async (res: Response) => {
-  const locked = await prisma.term.findFirst({
-    where: { isLocked: true },
-  });
-
-  if (locked) {
+  if (await schoolIsLocked(prisma)) {
     res.status(400).json({ message: "System locked" });
     return true;
   }

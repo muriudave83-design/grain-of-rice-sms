@@ -1,3 +1,4 @@
+import { notPrepared } from "../services/yearEnrollment.service";
 import { Request, Response } from "express";
 import { prisma } from "../prisma/client";
 import {
@@ -35,7 +36,7 @@ export const getTeachingGroupOptions = async (_req: Request, res: Response) => {
       where: { isActive: true, teacher: { isArchived: false }, class: { isArchived: false }, subject: { isArchived: false } },
       include: { teacher: { select: { id: true, name: true, email: true } } },
     });
-    const terms = await prisma.term.findMany({ where: { class: { isArchived: false } }, orderBy: [{ academicYear: "desc" }, { name: "asc" }, { class: { name: "asc" } }] });
+    const terms = await prisma.term.findMany({ where: { class: { isArchived: false }, ...notPrepared }, orderBy: [{ academicYear: "desc" }, { name: "asc" }, { class: { name: "asc" } }] });
     res.json({ lanes: lanes.map((lane) => ({ ...lane, teacherSubjects: teacherSubjects.filter((item) => item.classId === lane.classId && item.subjectId === lane.subjectId) })), terms });
   } catch (error) { handle(error, res); }
 };

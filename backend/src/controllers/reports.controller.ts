@@ -1,4 +1,5 @@
 import {historicalScope,historicalTeacherAllowed} from "../services/historicalEnrollment.service";
+import { notPrepared } from "../services/yearEnrollment.service";
 import {publishedCards} from "../services/studentPortal.service";
 import {presentOfficialReportCardSnapshot} from "../services/reportCardSnapshotPresentation.service";
 import { Request, Response } from "express";
@@ -76,7 +77,7 @@ export const getStudentReport = async (req: Request, res: Response) => {
     }
     if(!classId)return res.status(409).json({message:"Select an evidenced historical term for this former student"});
     const terms = await prisma.term.findMany({
-      where: { OR:[{classId},{reportCards:{some:{studentId:student.id}}},{grades:{some:{studentId:student.id}}},...(await prisma.studentClassEnrollment.findMany({where:{studentId:student.id,academicYear:{not:null},classId:{not:null}},select:{academicYear:true,classId:true}})).map(e=>({academicYear:e.academicYear!,classId:e.classId!}))] },
+      where: { ...notPrepared, OR:[{classId},{reportCards:{some:{studentId:student.id}}},{grades:{some:{studentId:student.id}}},...(await prisma.studentClassEnrollment.findMany({where:{studentId:student.id,academicYear:{not:null},classId:{not:null}},select:{academicYear:true,classId:true}})).map(e=>({academicYear:e.academicYear!,classId:e.classId!}))] },
       orderBy: [{ academicYear: "desc" }, { startDate: "desc" }, { id: "desc" }],
       select: { id: true, name: true, academicYear: true, startDate: true, endDate: true, isLocked: true },
     });

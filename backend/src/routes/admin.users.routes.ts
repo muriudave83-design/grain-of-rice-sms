@@ -1,6 +1,7 @@
 import {randomBytes} from "node:crypto";
 import {issueAccountAccess} from "../services/accountAccess.service";
 import { Router } from "express";
+import { yearForNewEnrollment } from "../services/yearEnrollment.service";
 import bcrypt from "bcryptjs";
 import { prisma } from "../prisma/client";
 import { authenticate } from "../middlewares/authMiddleware";
@@ -398,6 +399,7 @@ router.post(
             studentId: created.id,
             classId: schoolClass.id,
             classNameSnapshot: schoolClass.name,
+            academicYear: await yearForNewEnrollment(tx),
             startedAt: new Date(),
             status: "CURRENT",
             source: "ADMISSION",

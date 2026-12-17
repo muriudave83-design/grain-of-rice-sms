@@ -4,6 +4,7 @@ import { accessError } from "./accountAccess.service";
 import { inclusiveSchoolDateRange } from "./attendance/reportAttendance.service";
 import { summarizeAttendanceDays } from "./attendance/attendanceDomain";
 import { loadAuthoritativeReportResults } from "./authoritativeReport.service";
+import { notPrepared } from "./yearEnrollment.service";
 
 /**
  * One pupil's own records, read live. Every query is keyed by the pupil's number, which the caller takes
@@ -45,7 +46,7 @@ export async function loadStudentTerms(client: any, student: PortalStudent) {
   ]);
   const classIds = new Set<number>([...enrollments.map((entry: any) => entry.classId), ...entries.map((entry) => entry.session.classId), ...(student.class ? [student.class.id] : [])]);
   const candidates = await client.term.findMany({
-    where: { OR: [{ id: { in: [...recorded] } }, { classId: { in: [...classIds] } }] },
+    where: { OR: [{ id: { in: [...recorded] } }, { classId: { in: [...classIds] }, ...notPrepared }] },
     select: termSelect,
     orderBy: [{ startDate: "desc" }, { id: "desc" }],
   });

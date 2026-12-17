@@ -1,4 +1,5 @@
 import {historicalTeacherAllowed} from "../services/historicalEnrollment.service";
+import { notPrepared } from "../services/yearEnrollment.service";
 import { Router } from "express";
 import { authenticate } from "../middlewares/authMiddleware";
 import { requireRole } from "../middlewares/rolesMiddleware";
@@ -261,7 +262,7 @@ router.get("/terms/:classId", async (req, res) => {
 
     // ✅ STEP 2 — FETCH TERMS
     const terms = await prisma.term.findMany({
-      where: { classId },
+      where: { classId, ...notPrepared },
       orderBy: [
         { academicYear: "asc" },
         { createdAt: "asc" },

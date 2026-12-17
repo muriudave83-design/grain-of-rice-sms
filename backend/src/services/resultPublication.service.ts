@@ -3,7 +3,8 @@ import { Prisma } from "@prisma/client";
 import { accessError } from "./accountAccess.service";
 import { loadAuthoritativeReportResults } from "./authoritativeReport.service";
 import { calculateCurrentAvailableGrade, calculateIncludedAssignments } from "./gradeContribution.service";
-import { historicalStudentWhere } from "./historicalEnrollment.service";
+import { termRosterWhere } from "./historicalEnrollment.service";
+import { pupilsInClassYear } from "./yearEnrollment.service";
 import { generateReportCardsInTransaction } from "./reportCard.service";
 
 /**
@@ -33,7 +34,7 @@ async function evaluate(client: any, classId: number, termId: number) {
   if (term.isLocked || !term.isActive || term.class.isArchived) throw accessError("This term is closed. Its published records are kept as they are.", 409);
 
   const students = await client.student.findMany({
-    where: { isArchived: false, AND: [historicalStudentWhere(classId, term)] },
+    where: { isArchived: false, AND: [await termRosterWhere(client, classId, term)] },
     select: { id: true, firstName: true, lastName: true, classId: true },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
   });
@@ -93,7 +94,7 @@ async function evaluate(client: any, classId: number, termId: number) {
     return { studentId: student.id, name: `${student.firstName} ${student.lastName ?? ""}`.trim(), status, reasons };
   });
 
-  const inClass = students.filter((student: any) => student.classId === classId).map((student: any) => student.id);
+  const inClass: number[] = (await pupilsInClassYear(client, classId, term.academicYear)).map((student: any) => student.id);
   const publishedSubjects = new Set(newGrades.map((grade) => grade.subjectId));
   // Close an assignment once everyone in the class has a mark. Until then the missing marks can still be entered.
   const lockIds = assignments

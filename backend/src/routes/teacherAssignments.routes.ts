@@ -3,6 +3,7 @@ import { prisma } from "../prisma/client";
 import { authenticate } from "../middlewares/authMiddleware";
 import { requireRole } from "../middlewares/rolesMiddleware";
 import { Role, AssessmentType } from "@prisma/client";
+import { pupilsInClassYear } from "../services/yearEnrollment.service";
 
 const router = Router();
 
@@ -190,24 +191,19 @@ router.post(
         });
       }
 
-      const students = await prisma.student.findMany({
-        where: {
-          classId,
-          isArchived: false,
-        },
-      });
-
-      if (students.length === 0) {
-        return res.status(200).json({
-          message: "No students in class",
-        });
-      }
-
       const term = await prisma.term.findFirst({ where: { id: Number(termId), classId, isActive: true, isLocked: false } });
 
       if (!term) {
         return res.status(200).json({
           message: "No term found",
+        });
+      }
+
+      const students = await pupilsInClassYear(prisma, classId, term.academicYear);
+
+      if (students.length === 0) {
+        return res.status(200).json({
+          message: "No students in class",
         });
       }
 
@@ -224,7 +220,7 @@ router.post(
         },
       });
 
-      const scoreData = students.map((s) => ({
+      const scoreData = students.map((s: any) => ({
         studentId: s.id,
         assessmentId: assessment.id,
         score: 0,
@@ -287,7 +283,7 @@ router.post(
 
       const term = await prisma.term.findFirst({ where: { id: Number(termId), classId, isActive: true, isLocked: false } });
 
-      if (!term) {
+      if (!term || !(await pupilsInClassYear(prisma, classId, term.academicYear)).some((pupil: any) => pupil.id === studentId)) {
         return res.status(200).json({ message: "No term found" });
       }
 
@@ -333,12 +329,12 @@ router.put(
 
       const assessment = await prisma.assessment.findFirst({
         where: { id: Number(assessmentId), status: "DRAFT", term: { isActive: true, isLocked: false } },
-        select: { id: true, classId: true, subjectId: true, maxScore: true },
+        select: { id: true, classId: true, subjectId: true, maxScore: true, term: { select: { academicYear: true } } },
       });
       if (!assessment) return res.status(409).json({ message: "Assessment is submitted, locked, inactive, or missing" });
       const [permitted, student] = await Promise.all([
         prisma.teacherSubject.findFirst({ where: { teacherId: req.user!.id, classId: assessment.classId, subjectId: assessment.subjectId, isActive: true }, select: { id: true } }),
-        prisma.student.findFirst({ where: { id: Number(studentId), classId: assessment.classId, isArchived: false }, select: { id: true } }),
+        pupilsInClassYear(prisma, assessment.classId, assessment.term.academicYear).then((pupils) => pupils.find((pupil: any) => pupil.id === Number(studentId))),
       ]);
       if (!permitted) return res.status(403).json({ message: "Unauthorized for this assessment" });
       if (!student) return res.status(400).json({ message: "Student is not active in this class" });

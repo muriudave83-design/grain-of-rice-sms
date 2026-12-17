@@ -10,6 +10,7 @@ import { getGradebookGrid } from "../controllers/gradebookGrid.controller";
 import { authenticate } from "../middlewares/authMiddleware";
 import { requireRole } from "../middlewares/rolesMiddleware";
 import { Role } from "@prisma/client";
+import { pupilsInClassYear } from "../services/yearEnrollment.service";
 
 const router = Router();
 
@@ -49,7 +50,7 @@ router.post(
 
       const assessment = await prisma.assessment.findUnique({
         where: { id: Number(assessmentId) },
-        select: { id: true, classId: true, subjectId: true, maxScore: true, status: true, term: { select: { isActive: true, isLocked: true } } },
+        select: { id: true, classId: true, subjectId: true, maxScore: true, status: true, term: { select: { isActive: true, isLocked: true, academicYear: true } } },
       });
       if (!assessment) return res.status(404).json({ message: "Assessment not found" });
       const [assigned, student] = await Promise.all([
@@ -57,10 +58,7 @@ router.post(
           where: { teacherId: req.user!.id, classId: assessment.classId, subjectId: assessment.subjectId, isActive: true, class: { isArchived: false } },
           select: { id: true },
         }),
-        prisma.student.findFirst({
-          where: { id: Number(studentId), classId: assessment.classId, isArchived: false },
-          select: { id: true },
-        }),
+        pupilsInClassYear(prisma, assessment.classId, assessment.term.academicYear).then((pupils) => pupils.find((pupil: any) => pupil.id === Number(studentId))),
       ]);
       if (!assigned) return res.status(403).json({ message: "Active teacher assignment required" });
       if (!student) return res.status(400).json({ message: "Student is not active in this class" });

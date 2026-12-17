@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import { classInYear, notPrepared, openedByRollover, yearPupilSelect } from "./yearEnrollment.service";
 
 type DisciplineClient = Pick<PrismaClient, "student" | "term" | "discipline">;
 
@@ -26,8 +27,15 @@ export async function findTeacherStudent(
       ...(activeOnly ? { isArchived: false } : {}),
       ...assignedStudentWhere(teacherId),
     },
-    select: { id: true, classId: true, isArchived: true },
+    select: { ...yearPupilSelect, isArchived: true },
   });
+}
+
+/** Only the years in which the pupil was recorded in this class. */
+export async function termsOfPupil<T extends { academicYear: string }>(client: any, student: any, terms: T[]) {
+  const own: T[] = [];
+  for (const term of terms) if (classInYear(student, term.academicYear, await openedByRollover(client, term.academicYear)) === student.classId) own.push(term);
+  return own;
 }
 
 export async function listTeacherTerms(
@@ -39,15 +47,16 @@ export async function listTeacherTerms(
     const student = await findTeacherStudent(client, teacherId, studentId, true);
     if (!student) return null;
     if (student.classId === null) return [];
-    return client.term.findMany({
-      where: { classId: student.classId },
+    const terms = await client.term.findMany({
+      where: { classId: student.classId, ...notPrepared },
       include: { class: { select: { id: true, name: true } } },
       orderBy: [{ startDate: "desc" }, { id: "desc" }],
     });
+    return termsOfPupil(client, student, terms);
   }
 
   return client.term.findMany({
-    where: { class: { isArchived: false, teacherSubjects: { some: { teacherId, isActive: true } } } },
+    where: { ...notPrepared, class: { isArchived: false, teacherSubjects: { some: { teacherId, isActive: true } } } },
     include: { class: { select: { id: true, name: true } } },
     orderBy: [{ startDate: "desc" }, { id: "desc" }],
   });
@@ -76,9 +85,9 @@ export async function createTeacherDisciplineRecord(
 
   const term = await client.term.findFirst({
     where: { id: input.termId, classId: student.classId },
-    select: { id: true, isLocked: true },
+    select: { id: true, isLocked: true, isActive: true, academicYear: true },
   });
-  if (!term) return { error: "TERM_FORBIDDEN" as const };
+  if (!term || !(await termsOfPupil(client, student, [term])).length) return { error: "TERM_FORBIDDEN" as const };
   if (term.isLocked) return { error: "TERM_LOCKED" as const };
 
   const record = await client.discipline.create({

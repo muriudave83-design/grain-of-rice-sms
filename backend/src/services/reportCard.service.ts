@@ -1,4 +1,4 @@
-import {historicalStudentWhere} from "./historicalEnrollment.service";
+import {termRosterWhere} from "./historicalEnrollment.service";
 import { Prisma, ReportCardStatus } from "@prisma/client";
 import { prisma } from "../prisma/client";
 import { loadReportAttendance } from "./attendance/reportAttendance.service";
@@ -24,7 +24,7 @@ export async function generateReportCardsInTransaction(
   if (!term) throw new Error("Term does not belong to this class");
 
   const students = await tx.student.findMany({
-    where: only ? { id: { in: only }, AND: [historicalStudentWhere(classId, term)] } : historicalStudentWhere(classId, term),
+    where: only ? { id: { in: only }, AND: [await termRosterWhere(tx, classId, term)] } : await termRosterWhere(tx, classId, term),
     select: { id: true },
     orderBy: { id: "asc" },
   });

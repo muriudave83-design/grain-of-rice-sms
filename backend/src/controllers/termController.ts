@@ -2,10 +2,13 @@ import { Request, Response } from "express";
 import { prisma } from "../prisma/client";
 import { deleteTermData, getTermDeletePreview } from "../services/termDeletion.service";
 import { getStartNewTermPreview, startNewTermForActiveClasses } from "../services/startNewTerm.service";
+import { assertYearMayOpen, notPrepared, termState } from "../services/yearEnrollment.service";
 
 export async function previewStartNewTerm(req: Request, res: Response) {
   try {
-    return res.json(await getStartNewTermPreview(prisma, req.body));
+    const preview = await getStartNewTermPreview(prisma, req.body);
+    await assertYearMayOpen(prisma, preview.proposal.academicYear);
+    return res.json(preview);
   } catch (error: any) {
     return res.status(error?.status ?? 500).json({
       message: error?.message ?? "Failed to preview new Term",
@@ -16,6 +19,7 @@ export async function previewStartNewTerm(req: Request, res: Response) {
 
 export async function startNewTerm(req: Request, res: Response) {
   try {
+    await assertYearMayOpen(prisma, String(req.body?.academicYear ?? "").trim());
     const result = await startNewTermForActiveClasses(prisma, req.body, req.body?.confirmation);
     return res.status(201).json({
       message: `${result.totalCreated} class-specific Terms created successfully`,
@@ -42,6 +46,8 @@ export async function getTerms(
 ) {
   try {
     const terms = await prisma.term.findMany({
+      // Terms that are prepared but not opened are listed only where the administrator manages terms.
+      where: req.user?.role === "ADMIN" && req.query.prepared === "true" ? {} : notPrepared,
       orderBy: {
         createdAt: "desc",
       },
@@ -163,6 +169,7 @@ export async function createTerm(
       });
     }
 
+    await assertYearMayOpen(prisma, String(academicYear));
     const term = await prisma.term.create({
       data: {
         name,
@@ -189,6 +196,7 @@ export async function createTerm(
   } catch (error: any) {
     (void ["CREATE TERM ERROR:",error], console.error("School operation event: termController.ts"));
 
+    if (error?.status) return res.status(error.status).json({ message: error.message });
     return res.status(500).json({
       message: "Failed to create term",
       error: error.message,
@@ -213,11 +221,16 @@ export const toggleTermLock = async (
         message: "Term not found",
       });
     }
+    if (termState(term) === "PREPARED") {
+      return res.status(409).json({ message: "This term has not been opened yet. Open it from Academic Year Rollover." });
+    }
 
     const updated = await prisma.term.update({
       where: { id },
       data: {
         isLocked: !term.isLocked,
+        // Without this, unlocking a closed term would make it look prepared and hide it.
+        ...(term.isLocked && { isActive: true }),
       },
     });
 
@@ -251,6 +264,17 @@ export async function updateTerm(
       isLocked,
     } = req.body;
 
+    const existing = await prisma.term.findUnique({ where: { id }, select: { academicYear: true, classId: true, isActive: true, isLocked: true, _count: { select: { assignments: true, assessments: true, grades: true, reportCards: true, attendanceSessions: true } } } });
+    if (!existing) return res.status(404).json({ message: "Term not found" });
+    if (termState(existing) === "PREPARED" && isLocked !== undefined && isLocked !== existing.isLocked) {
+      return res.status(409).json({ message: "This term has not been opened yet. Open it from Academic Year Rollover." });
+    }
+    const moves = (academicYear !== undefined && String(academicYear) !== existing.academicYear) || (classId && Number(classId) !== existing.classId);
+    if (moves && Object.values(existing._count).some((count) => count > 0)) {
+      return res.status(409).json({ message: "This term already has records, so its year and class cannot change." });
+    }
+    if (academicYear !== undefined && String(academicYear) !== existing.academicYear) await assertYearMayOpen(prisma, String(academicYear));
+
     const updated = await prisma.term.update({
       where: { id },
 
@@ -281,6 +305,7 @@ export async function updateTerm(
 
         ...(isLocked !== undefined && {
           isLocked,
+          ...(isLocked === false && existing.isLocked && { isActive: true }),
         }),
       },
     });
@@ -290,6 +315,7 @@ export async function updateTerm(
   } catch (error: any) {
     (void [error], console.error("School operation event: termController.ts"));
 
+    if (error?.status) return res.status(error.status).json({ message: error.message });
     return res.status(500).json({
       message: "Failed to update term",
       error: error.message,

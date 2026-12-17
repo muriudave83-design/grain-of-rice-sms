@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { classInYearSql } from "./yearEnrollment.service";
 
 export class SavePreconditionError extends Error {
   constructor(public status: number, message: string, public current?: unknown) {
@@ -16,7 +17,8 @@ export async function lockScoreWriteScope(client: any, assignmentId: number, stu
       t."isActive" AS "termActive",
       ts."teacherId" AS "teacherId",
       ts."isActive" AS "teacherSubjectActive",
-      ts."classId" AS "classId"
+      ts."classId" AS "classId",
+      t."academicYear" AS "academicYear"
     FROM "Assignment" a
     JOIN "TeacherSubject" ts ON ts.id = a."teacherSubjectId"
     JOIN "Term" t ON t.id = a."termId"
@@ -31,13 +33,14 @@ export async function lockScoreWriteScope(client: any, assignmentId: number, stu
     teacherId: number;
     teacherSubjectActive: boolean;
     classId: number;
+    academicYear: string;
   }>>);
   if (!assignments[0]) return [];
   const students = await client.$queryRaw(Prisma.sql`
-    SELECT id AS "studentId", "classId" AS "studentClassId", "isArchived" AS "studentArchived"
-    FROM "Student"
-    WHERE id = ${studentId}
-    FOR UPDATE
+    SELECT s.id AS "studentId", ${classInYearSql(assignments[0].academicYear)} AS "studentClassId", s."isArchived" AS "studentArchived"
+    FROM "Student" s
+    WHERE s.id = ${studentId}
+    FOR UPDATE OF s
   `) as Array<{ studentId: number; studentClassId: number | null; studentArchived: boolean }>;
   return [{
     ...assignments[0],
@@ -56,7 +59,8 @@ export async function lockCommentWriteScope(client: any, teacherSubjectId: numbe
       ts."classId" AS "classId",
       t.id AS "termId",
       t."isLocked" AS "termLocked",
-      t."isActive" AS "termActive"
+      t."isActive" AS "termActive",
+      t."academicYear" AS "academicYear"
     FROM "TeacherSubject" ts
     JOIN "Term" t ON t.id = ${termId} AND t."classId" = ts."classId"
     WHERE ts.id = ${teacherSubjectId}
@@ -69,13 +73,14 @@ export async function lockCommentWriteScope(client: any, teacherSubjectId: numbe
     termId: number | null;
     termLocked: boolean | null;
     termActive: boolean | null;
+    academicYear: string;
   }>>);
   if (!subjects[0]) return [];
   const students = await client.$queryRaw(Prisma.sql`
-    SELECT id AS "studentId", "classId" AS "studentClassId", "isArchived" AS "studentArchived"
-    FROM "Student"
-    WHERE id = ${studentId}
-    FOR UPDATE
+    SELECT s.id AS "studentId", ${classInYearSql(subjects[0].academicYear)} AS "studentClassId", s."isArchived" AS "studentArchived"
+    FROM "Student" s
+    WHERE s.id = ${studentId}
+    FOR UPDATE OF s
   `) as Array<{ studentId: number; studentClassId: number | null; studentArchived: boolean }>;
   return [{
     ...subjects[0],
@@ -86,6 +91,7 @@ export async function lockCommentWriteScope(client: any, teacherSubjectId: numbe
 }
 
 export async function loadCommentWriteScope(client: any, teacherSubjectId: number, termId: number, studentId: number) {
+  const term = await client.term?.findUnique({ where: { id: termId }, select: { academicYear: true } });
   return client.$queryRaw(Prisma.sql`
     SELECT
       ts.id AS "teacherSubjectId",
@@ -96,7 +102,7 @@ export async function loadCommentWriteScope(client: any, teacherSubjectId: numbe
       t."isLocked" AS "termLocked",
       t."isActive" AS "termActive",
       s.id AS "studentId",
-      s."classId" AS "studentClassId",
+      ${classInYearSql(term?.academicYear ?? "")} AS "studentClassId",
       s."isArchived" AS "studentArchived"
     FROM "TeacherSubject" ts
     JOIN "Term" t ON t.id = ${termId} AND t."classId" = ts."classId"

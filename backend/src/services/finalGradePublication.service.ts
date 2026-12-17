@@ -1,4 +1,5 @@
 import { Prisma } from "@prisma/client";
+import { pupilsInClassYear } from "./yearEnrollment.service";
 import { calculateIncludedAssignments } from "./gradeContribution.service";
 
 export class FinalGradePublicationError extends Error {
@@ -22,7 +23,7 @@ export async function publishFinalGradesAtomically(
       return await client.$transaction(async (tx: any) => {
         const term = await tx.term.findFirst({
           where: { id: input.termId, classId: input.classId },
-          select: { id: true },
+          select: { id: true, academicYear: true },
         });
         if (!term) throw new FinalGradePublicationError(400, "Term does not belong to this class");
 
@@ -43,10 +44,7 @@ export async function publishFinalGradesAtomically(
         });
         if (!teacherSubjects.length) throw new FinalGradePublicationError(403, "Not assigned to this class");
 
-        const students = await tx.student.findMany({
-          where: { classId: input.classId, isArchived: false },
-          select: { id: true, firstName: true, lastName: true },
-        });
+        const students = await pupilsInClassYear(tx, input.classId, term.academicYear, { firstName: true, lastName: true });
         if (!students.length) throw new FinalGradePublicationError(400, "No active students are assigned to this class");
 
         const subjectIds = [...new Set(teacherSubjects.map((item: any) => item.subjectId))] as number[];

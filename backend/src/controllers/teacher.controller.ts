@@ -1,4 +1,5 @@
 import {historicalScope, historicalTeacherAllowed} from "../services/historicalEnrollment.service";
+import { classInYear, openedByRollover, yearPupilSelect } from "../services/yearEnrollment.service";
 import { Request, Response } from "express";
 import { Prisma } from "@prisma/client";
 import { prisma } from "../prisma/client";
@@ -298,10 +299,13 @@ export const createAssignment = async (req: Request, res: Response) => {
 
     const term = await prisma.term.findFirst({
       where: { id: numericTermId, classId: teacherSubject.classId },
-      select: { id: true },
+      select: { id: true, isActive: true, isLocked: true },
     });
     if (!term) {
       return res.status(400).json({ message: "Term does not belong to the assigned class" });
+    }
+    if (!term.isActive || term.isLocked) {
+      return res.status(409).json({ message: "This term is not open" });
     }
 
     const publishedGrade = await prisma.grade.findFirst({
@@ -600,7 +604,7 @@ export const bulkUpdateScores = async (req: Request, res: Response) => {
       select: {
         id: true,
         isLocked: true,
-        term: { select: { isLocked: true, isActive: true } },
+        term: { select: { isLocked: true, isActive: true, academicYear: true } },
         maxPoints: true,
         teacherSubject: { select: { classId: true } },
       },
@@ -617,8 +621,10 @@ export const bulkUpdateScores = async (req: Request, res: Response) => {
     ];
     const students = await prisma.student.findMany({
       where: { id: { in: studentIds }, isArchived: false },
-      select: { id: true, classId: true },
+      select: yearPupilSelect,
     });
+    const openedYears = new Set<string>();
+    for (const year of new Set(assignments.map((item) => item.term.academicYear))) if (await openedByRollover(prisma, year)) openedYears.add(year);
     const studentMap = new Map(students.map((student) => [student.id, student]));
 
     const assignmentMap = new Map(
@@ -649,7 +655,7 @@ export const bulkUpdateScores = async (req: Request, res: Response) => {
       } else if (assignment.isLocked || assignment.term?.isLocked || !assignment.term?.isActive) {
         status = "locked";
         skippedLocked++;
-      } else if (!student || student.classId !== assignment.teacherSubject.classId) {
+      } else if (!student || classInYear(student, assignment.term.academicYear, openedYears.has(assignment.term.academicYear)) !== assignment.teacherSubject.classId) {
         status = "invalid-student";
         invalid++;
       } else if (!isValidScore(score) || score > assignment.maxPoints) {

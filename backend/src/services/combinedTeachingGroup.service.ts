@@ -1,5 +1,6 @@
-import {historicalStudentWhere,historicalTeacherAllowed} from "./historicalEnrollment.service";
+import {termRosterWhere,historicalTeacherAllowed} from "./historicalEnrollment.service";
 import { AssessmentType, Prisma } from "@prisma/client";
+import { classInYear, openedByRollover, yearPupilSelect } from "./yearEnrollment.service";
 import { compareAndSetScore, hasRequiredPrecondition, lockScoreWriteScope, SavePreconditionError, validateLockedScoreScope } from "./optimisticSave.service";
 
 export const COMBINED_SCORE_CONFIRMATION = "DELETE ASSIGNMENT";
@@ -198,7 +199,7 @@ export async function getCombinedRoster(client: any, groupId: number, teacherId:
   const mappings = group.classes.map((lane: any) => lane.termMappings.find((mapping: any) => mapping.teachingGroupPeriodId === period.id));
   if (mappings.some((mapping: any) => !mapping)) throw new CombinedTeachingGroupError(409, "Every active lane needs a Term mapping");
   const classIds = group.classes.map((lane: any) => lane.classSubject.classId);
-  const rosters=await Promise.all(group.classes.map(async(lane:any)=>({laneId:lane.id,students:await client.student.findMany({where:historicalStudentWhere(lane.classSubject.classId,lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===period.id).term),orderBy:[{firstName:"asc"},{lastName:"asc"},{id:"asc"}]})})));
+  const rosters=await Promise.all(group.classes.map(async(lane:any)=>({laneId:lane.id,students:await client.student.findMany({where:await termRosterWhere(client, lane.classSubject.classId,lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===period.id).term),orderBy:[{firstName:"asc"},{lastName:"asc"},{id:"asc"}]})})));
   const assignments = await client.combinedAssignment.findMany({
     where: { teachingGroupPeriodId: period.id, deletedAt: null },
     orderBy: [{ position: "asc" }, { id: "asc" }],
@@ -293,9 +294,16 @@ export async function saveCombinedScore(client: any, groupId: number, teacherId:
   if (input.expectedScore !== null && !Number.isFinite(Number(input.expectedScore))) throw new CombinedTeachingGroupError(428, "expectedScore must be null or a finite number");
   return serializableTransactionWithRetry(client, async (tx: any) => {
     const group = await loadWorkspace(tx, groupId, teacherId, true);
-    const student = await tx.student.findFirst({ where: { id: studentId, isArchived: false } });
+    const student = await tx.student.findFirst({ where: { id: studentId, isArchived: false }, select: yearPupilSelect });
     if (!student) throw new CombinedTeachingGroupError(404, "Active student not found");
-    const lane = group.classes.find((item: any) => item.classSubject.classId === student.classId);
+    // The lane follows the class recorded for the year of this assignment, not the pupil's present class.
+    const logical = await tx.combinedAssignment.findFirst({ where: { id: combinedAssignmentId, deletedAt: null, period: { teachingGroupId: groupId } }, select: { teachingGroupPeriodId: true } });
+    if (!logical) throw new CombinedTeachingGroupError(404, "Combined assignment not found");
+    let lane: any = null;
+    for (const item of group.classes as any[]) {
+      const year = item.termMappings.find((mapping: any) => mapping.teachingGroupPeriodId === logical.teachingGroupPeriodId)?.term?.academicYear;
+      if (year && classInYear(student, year, await openedByRollover(tx, year)) === item.classSubject.classId) lane = item;
+    }
     if (!lane) throw new CombinedTeachingGroupError(400, "Student does not belong to an active class lane in this group");
     const child = await tx.combinedAssignmentChild.findFirst({
       where: { combinedAssignmentId, teachingGroupClassId: lane.id, combinedAssignment: { period: { teachingGroupId: groupId }, deletedAt: null } },

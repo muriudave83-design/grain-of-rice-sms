@@ -4,6 +4,7 @@ import { prisma } from "../prisma/client"
 import { markAllPresent, markAttendance, startAfternoonAttendance } from "../controllers/attendance/markAttendance.controller"
 import { statusesByPeriod, summarizeCurrentAttendance } from "../services/attendance/attendanceDomain"
 import { getAttendanceReport } from "../controllers/attendance.controller"
+import { pupilsInClassYear, registerYear } from "../services/yearEnrollment.service"
 
 // 🔐 AUTH & RBAC
 import { authenticate } from "../middlewares/authMiddleware"
@@ -54,7 +55,7 @@ router.get("/summary", async (req, res) => {
     tomorrow.setDate(tomorrow.getDate() + 1)
 
     const totalStudents = await prisma.student.count({
-      where: { isArchived: false },
+      where: { isArchived: false, placementStatus: "ENROLLED" },
     })
 
     const todayEntries = await prisma.attendanceEntry.findMany({
@@ -135,28 +136,18 @@ router.get("/by-class", async (req, res) => {
         isArchived: false,
       },
 
-      include: {
-        students: {
-          where: { isArchived: false },
-          include: {
-            attendanceEntries: {
-              where: {
-                session: {
-                  date: { gte: today, lt: tomorrow },
-                  ...(termId !== undefined ? { termId } : {}),
-                },
-              },
-              include: {
-                session: true
-              }
-            }
-          }
-        }
-      }
+      select: { id: true, name: true },
     })
 
-    const result = classes.map(cls => {
-      const students = cls.students
+    const result = await Promise.all(classes.map(async cls => {
+      // The class as it was in the year of the chosen date.
+      const academicYear = await registerYear(prisma, cls.id, today).catch(() => null)
+      const students: any[] = academicYear ? await pupilsInClassYear(prisma, cls.id, academicYear, {
+        attendanceEntries: {
+          where: { session: { classId: cls.id, date: { gte: today, lt: tomorrow }, ...(termId !== undefined ? { termId } : {}) } },
+          include: { session: true },
+        },
+      }) : []
 
       let present = 0
       let absent = 0
@@ -169,7 +160,7 @@ router.get("/by-class", async (req, res) => {
         if (daily.absent) absent++
         else if (daily.present) present++
         if (daily.completed) completed++
-        if (entries.some(entry => entry.status === "LATE")) late++
+        if (entries.some((entry: any) => entry.status === "LATE")) late++
       })
 
       const totalStudents = students.length
@@ -188,7 +179,7 @@ router.get("/by-class", async (req, res) => {
             ? null
             : Math.round((present / totalStudents) * 100),
       }
-    })
+    }))
 
     res.json(result)
 
@@ -221,15 +212,18 @@ router.get("/class/:classId", async (req, res) => {
 
     const session = await prisma.attendanceSession.findFirst({
       where: { classId, date: { gte: today, lt: tomorrow } },
-      select: { id: true },
+      select: { id: true, termId: true },
       orderBy: { id: "desc" },
     })
+    const academicYear = await registerYear(prisma, classId, today, session?.termId).catch(() => null)
+    const pupils = academicYear ? await pupilsInClassYear(prisma, classId, academicYear) : []
     const sessionIds = session ? [session.id] : []
 
     const students = await prisma.student.findMany({
       where: {
-        classId: classId,
         isArchived: false,
+        // The class as it was in the year of this date, plus anyone already on the register.
+        OR: [{ id: { in: pupils.map((pupil: any) => pupil.id) } }, { attendanceEntries: { some: { attendanceSessionId: { in: sessionIds } } } }],
       },
       include: {
         user: {select:safeUserSelect},

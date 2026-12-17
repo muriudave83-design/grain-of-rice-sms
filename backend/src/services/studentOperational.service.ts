@@ -1,4 +1,5 @@
 import { Prisma, PrismaClient } from "@prisma/client";
+import { notPrepared } from "./yearEnrollment.service";
 
 type Client = Prisma.TransactionClient | PrismaClient;
 
@@ -24,7 +25,7 @@ export async function getOperationalStudentForUser(client: Client, userId: numbe
 
   const terms = student.classId
     ? await client.term.findMany({
-        where: { classId: student.classId },
+        where: { classId: student.classId, ...notPrepared },
         orderBy: [{ startDate: "desc" }, { id: "desc" }],
         select: { id: true, name: true, academicYear: true, isActive: true, isLocked: true, startDate: true, endDate: true },
       })

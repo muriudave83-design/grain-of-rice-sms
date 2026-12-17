@@ -10,6 +10,8 @@ import { Role } from "@prisma/client";
 import { computeGradesForSubject } from "../services/grade.service";
 import { generateReportCardsForClass } from "../services/reportCard.service";
 import { createAssessment } from "../controllers/assessmentController";
+import { historicalScope } from "../services/historicalEnrollment.service";
+import { pupilsInClassYear } from "../services/yearEnrollment.service";
 
 const router = Router();
 
@@ -226,7 +228,7 @@ router.get(
     }
 
     const students = await prisma.student.findMany({
-      where: { classId: assessment.classId }
+      where: await historicalScope(prisma, assessment.classId, assessment.termId)
     });
 
     const scores = await prisma.assessmentScore.findMany({
@@ -250,7 +252,8 @@ router.post(
     const id = Number(req.params.id);
 
     const assessment = await prisma.assessment.findFirst({
-      where: { id, status: "DRAFT", term: { isActive: true, isLocked: false } }
+      where: { id, status: "DRAFT", term: { isActive: true, isLocked: false } },
+      include: { term: { select: { academicYear: true } } }
     });
 
     if (!assessment) {
@@ -275,8 +278,8 @@ router.post(
     const { scores } = req.body;
     if (!Array.isArray(scores) || scores.length === 0) return res.status(400).json({ message: "Scores are required" });
     const studentIds = [...new Set(scores.map((item: any) => Number(item.studentId)))];
-    const activeStudentCount = await prisma.student.count({ where: { id: { in: studentIds }, classId: assessment.classId, isArchived: false } });
-    if (activeStudentCount !== studentIds.length) return res.status(400).json({ message: "Every student must be active in the assessment class" });
+    const classPupils = new Set((await pupilsInClassYear(prisma, assessment.classId, assessment.term.academicYear)).map((pupil: any) => pupil.id));
+    if (studentIds.some((studentId) => !classPupils.has(studentId))) return res.status(400).json({ message: "Every student must be active in the assessment class" });
 
     await prisma.$transaction(
       scores.map((s: any) => {

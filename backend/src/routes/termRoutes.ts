@@ -88,6 +88,14 @@ router.get(
         });
       }
 
+      // PREPARED, NOT OPENED
+      if (!term.isActive) {
+        return res.json({
+          status: "locked",
+          message: "This term has not been opened yet.",
+        });
+      }
+
       // VALID
       return res.json({
         status: "valid",
