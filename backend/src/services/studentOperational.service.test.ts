@@ -58,13 +58,20 @@ test("Student endpoint is self-only and creation writes ADMISSION history transa
   const routes = fs.readFileSync(path.resolve(__dirname, "../routes/studentRoutes.ts"), "utf8");
   const adminUsers = fs.readFileSync(path.resolve(__dirname, "../routes/admin.users.routes.ts"), "utf8");
   const dashboard = fs.readFileSync(path.resolve(__dirname, "../../../frontend/src/pages/student/StudentDashboard.jsx"), "utf8");
+  const portal = fs.readFileSync(path.resolve(__dirname, "../../../frontend/src/pages/student/StudentPortal.jsx"), "utf8");
+  const portalRoutes = fs.readFileSync(path.resolve(__dirname, "../routes/studentPortal.routes.ts"), "utf8");
   const ownership = fs.readFileSync(path.resolve(__dirname, "../middlewares/ownershipMiddleware.ts"), "utf8");
   assert.match(routes, /"\/me",\s*authenticate,\s*requireRole\(\["STUDENT"\]\)/s);
   assert.match(routes, /getOperationalStudentForUser\(prisma, req\.user!\.id\)/);
   assert.doesNotMatch(routes.slice(routes.indexOf('"/me"'), routes.indexOf("// ✅ Student transcript")), /req\.(params|query).*studentId/);
   assert.match(adminUsers, /\$transaction[\s\S]*studentClassEnrollment\.create[\s\S]*status:\s*"CURRENT"[\s\S]*source:\s*"ADMISSION"/);
-  assert.match(dashboard, /api\.get\("\/students\/me"\)/);
-  assert.doesNotMatch(dashboard, /report-cards\/me\?term=/);
+  // The pupil's home page is the portal. It names no pupil: the server works that out from the sign-in.
+  assert.match(dashboard, /StudentDashboard as default\} from "\.\/StudentPortal"/);
+  assert.match(portal, /useRead\("\/student-portal\/overview"\)/);
+  assert.doesNotMatch(portal, /report-cards\/me\?term=|student-portal\/[^"`]*studentId|\/students\//);
+  assert.match(portalRoutes, /requireRole\(\[?.*STUDENT/);
+  assert.match(portalRoutes, /req\.user\.id/);
+  assert.doesNotMatch(portalRoutes.slice(0, portalRoutes.indexOf("accountAdminRoutes.post(")), /req\.(?:query|body|params)\.studentId/);
   assert.match(ownership, /id:\s*studentId,\s*userId:\s*user\.id,\s*isArchived:\s*false/);
   assert.doesNotMatch(ownership, /user\.id === studentId/);
 });

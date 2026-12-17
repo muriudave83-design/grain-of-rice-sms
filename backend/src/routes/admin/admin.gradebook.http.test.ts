@@ -15,7 +15,7 @@ const token = (id: number, role: string) => jwt.sign({ id, email: `${role.toLowe
 
 test("administrator gradebook requires authentication and rejects teacher and parent roles", async () => {
   const userFind = prisma.user.findUnique.bind(prisma.user);
-  (prisma.user as any).findUnique = async ({ where }: any) => ({ id: where.id, email: "fixture@test.local", role: where.id === 2 ? "TEACHER" : "PARENT", isActive: true, isArchived: false });
+  (prisma.user as any).findUnique = async ({ where }: any) => ({ id: where.id, email: "fixture@test.local", role: where.id === 2 ? "TEACHER" : "PARENT", isActive: true, isArchived: false, authVersion: 0, mustChangePassword: false });
   try {
     assert.equal((await request(app).get("/api/admin/gradebook/classes")).status, 401);
     assert.equal((await request(app).get("/api/admin/gradebook/classes").set("Authorization", `Bearer ${token(2, "TEACHER")}`)).status, 403);
@@ -28,7 +28,7 @@ test("administrator gradebook requires authentication and rejects teacher and pa
 test("active administrator can access the read-only class endpoint", async () => {
   const userFind = prisma.user.findUnique.bind(prisma.user);
   const classFind = prisma.class.findMany.bind(prisma.class);
-  (prisma.user as any).findUnique = async () => ({ id: 1, email: "admin@test.local", role: "ADMIN", isActive: true, isArchived: false });
+  (prisma.user as any).findUnique = async () => ({ id: 1, email: "admin@test.local", role: "ADMIN", isActive: true, isArchived: false, authVersion: 0, mustChangePassword: false });
   (prisma.class as any).findMany = async ({ where }: any) => {
     assert.deepEqual(where, { isArchived: false });
     return [{ id: 3, name: "Grade 3", level: "3" }];

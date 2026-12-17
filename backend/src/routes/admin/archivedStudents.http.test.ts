@@ -15,7 +15,7 @@ const token = (id: number, role: string) => jwt.sign({ id, email: `${role}@test.
 
 test("archive HTTP endpoints enforce ADMIN role matrix and authentication", async () => {
   const userFind = prisma.user.findUnique.bind(prisma.user);
-  (prisma.user as any).findUnique = async ({ where }: any) => ({ id: where.id, email: "fixture@test.local", role: where.id === 1 ? "ADMIN" : roles[where.id - 2] });
+  (prisma.user as any).findUnique = async ({ where }: any) => ({ id: where.id, email: "fixture@test.local", role: where.id === 1 ? "ADMIN" : roles[where.id - 2], authVersion: 0, mustChangePassword: false });
   try {
     for (const path of paths) {
       assert.equal((await request(app).get(path)).status, 401);
@@ -26,7 +26,7 @@ test("archive HTTP endpoints enforce ADMIN role matrix and authentication", asyn
 
 test("restore HTTP endpoint rejects unauthenticated and non-ADMIN roles before mutation", async () => {
   const userFind = prisma.user.findUnique.bind(prisma.user);
-  (prisma.user as any).findUnique = async ({ where }: any) => ({ id: where.id, email: "fixture@test.local", role: where.id === 1 ? "ADMIN" : "TEACHER" });
+  (prisma.user as any).findUnique = async ({ where }: any) => ({ id: where.id, email: "fixture@test.local", role: where.id === 1 ? "ADMIN" : "TEACHER", authVersion: 0, mustChangePassword: false });
   try {
     assert.equal((await request(app).put("/api/admin/students/999999/restore").send({ classId: 1 })).status, 401);
     assert.equal((await request(app).put("/api/admin/students/999999/restore").set("Authorization", `Bearer ${token(2, "TEACHER")}`).send({ classId: 1 })).status, 403);

@@ -23,7 +23,7 @@ test("configured coaches can read classes while ordinary teachers and non-teache
     email: "fixture@test.local",
     role: where.id === 60 ? "PARENT" : where.id === 70 ? "ADMIN" : "TEACHER",
     isActive: true,
-    isArchived: false,
+    isArchived: false, authVersion: 0, mustChangePassword: false,
   });
   (prisma.class as any).findMany = async () => [{ id: 3, name: "Grade 3", level: "3" }];
   try {
@@ -51,7 +51,7 @@ test("deactivated and archived configured teachers are rejected before gradebook
     email: "fixture@test.local",
     role: "TEACHER",
     isActive: where.id !== 12,
-    isArchived: where.id === 27,
+    isArchived: where.id === 27, authVersion: 0, mustChangePassword: false,
   });
   try {
     assert.equal((await request(app).get("/api/gradebook-viewer/classes").set("Authorization", `Bearer ${token(12, "TEACHER")}`)).status, 403);
@@ -67,7 +67,7 @@ test("viewer API exposes no grade-writing method", async () => {
   const priorIds = process.env.SCHOOL_GRADEBOOK_VIEWER_USER_IDS;
   process.env.SCHOOL_GRADEBOOK_VIEWER_USER_IDS = "12";
   const userFind = prisma.user.findUnique.bind(prisma.user);
-  (prisma.user as any).findUnique = async () => ({ id: 12, email: "coach@test.local", role: "TEACHER", isActive: true, isArchived: false });
+  (prisma.user as any).findUnique = async () => ({ id: 12, email: "coach@test.local", role: "TEACHER", isActive: true, isArchived: false, authVersion: 0, mustChangePassword: false });
   try {
     for (const method of ["post", "put", "patch", "delete"]) {
       assert.equal((await request(app)[method]("/api/gradebook-viewer/classes").set("Authorization", `Bearer ${token(12, "TEACHER")}`)).status, 404);

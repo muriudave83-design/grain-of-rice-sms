@@ -153,6 +153,13 @@ router.get(
         });
       }
 
+      if (req.user!.role === Role.TEACHER && !(await prisma.teacherSubject.findFirst({
+        where: { teacherId: req.user!.id, classId, isActive: true, class: { isArchived: false } },
+        select: { id: true },
+      }))) {
+        return res.status(403).json({ message: "You are not assigned to this class" });
+      }
+
       const students = await prisma.student.findMany({
         where: {
           classId,

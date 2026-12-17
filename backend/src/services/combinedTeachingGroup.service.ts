@@ -199,7 +199,7 @@ export async function getCombinedRoster(client: any, groupId: number, teacherId:
   const mappings = group.classes.map((lane: any) => lane.termMappings.find((mapping: any) => mapping.teachingGroupPeriodId === period.id));
   if (mappings.some((mapping: any) => !mapping)) throw new CombinedTeachingGroupError(409, "Every active lane needs a Term mapping");
   const classIds = group.classes.map((lane: any) => lane.classSubject.classId);
-  const rosters=await Promise.all(group.classes.map(async(lane:any)=>({laneId:lane.id,students:await client.student.findMany({where:await termRosterWhere(client, lane.classSubject.classId,lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===period.id).term),orderBy:[{firstName:"asc"},{lastName:"asc"},{id:"asc"}]})})));
+  const rosters=await Promise.all(group.classes.map(async(lane:any)=>({laneId:lane.id,students:await client.student.findMany({where:await termRosterWhere(client, lane.classSubject.classId,lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===period.id).term),select:{id:true,firstName:true,lastName:true,admissionNo:true,classId:true},orderBy:[{firstName:"asc"},{lastName:"asc"},{id:"asc"}]})})));
   const assignments = await client.combinedAssignment.findMany({
     where: { teachingGroupPeriodId: period.id, deletedAt: null },
     orderBy: [{ position: "asc" }, { id: "asc" }],

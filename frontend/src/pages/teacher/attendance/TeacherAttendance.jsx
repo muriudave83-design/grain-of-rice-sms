@@ -14,7 +14,7 @@ export default function TeacherAttendance() {
     async function fetchClasses() {
       try {
         const res = await api.get("/teacher/classes");
-        const data = res.data || [];
+        const data = (res.data || []).filter((entry) => entry.isCurrent !== false);
 
         const lastUsed = localStorage.getItem("lastAttendanceClassId");
 

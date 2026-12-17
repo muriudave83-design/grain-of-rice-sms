@@ -1,5 +1,5 @@
 import { Request, Response } from "express";
-import { AttendancePeriod, AttendanceSessionStatus, AttendanceStatus, Role } from "@prisma/client";
+import { AttendancePeriod, AttendanceSessionStatus, AttendanceStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "../../prisma/client";
 import { buildAfternoonCopies, parseClientAttendancePeriod } from "../../services/attendance/attendanceDomain";
 import { resolveAttendanceTermId } from "../../services/attendance/reportAttendance.service";
@@ -14,7 +14,8 @@ function parseDay(value: unknown) {
   return { date, nextDay };
 }
 
-async function canManageClass(user: Request["user"], classId: number) {
+/** A teacher only while assigned to the class; administrators and attendance officers always. */
+export async function canManageClass(user: Request["user"], classId: number) {
   if (!user) return false;
   if (user.role === Role.ADMIN || user.role === Role.ATTENDANCE_OFFICER) return true;
   if (user.role !== Role.TEACHER) return false;
@@ -22,6 +23,12 @@ async function canManageClass(user: Request["user"], classId: number) {
     where: { teacherId: user.id, classId, isActive: true, class: { isArchived: false } },
     select: { id: true },
   }));
+}
+
+/** Holds the register until the save ends, so that it cannot be submitted halfway through. */
+export async function lockDraftRegister(tx: Prisma.TransactionClient, sessionId: number) {
+  const [row] = await tx.$queryRaw<Array<{ status: string }>>`SELECT "status"::text AS "status" FROM "AttendanceSession" WHERE "id" = ${sessionId} FOR UPDATE`;
+  if (row?.status !== AttendanceSessionStatus.DRAFT) throw { status: 409, message: "Attendance session is locked" };
 }
 
 export async function markAttendance(req: Request, res: Response) {
@@ -52,21 +59,18 @@ export async function markAttendance(req: Request, res: Response) {
         data: { classId, teacherId: req.user!.id, date: day.date, termId, status: AttendanceSessionStatus.DRAFT },
       });
     }
-    if (session.status !== AttendanceSessionStatus.DRAFT) {
-      return res.status(409).json({ message: "Attendance session is locked" });
-    }
-    if (period === AttendancePeriod.AFTERNOON) {
-      const started = await prisma.attendanceEntry.count({
-        where: { attendanceSessionId: session.id, period },
-      });
-      if (started === 0) {
-        return res.status(409).json({ message: "Start Afternoon before marking afternoon attendance" });
+    const register = session;
+    const record = await prisma.$transaction(async (tx) => {
+      await lockDraftRegister(tx, register.id);
+      if (period === AttendancePeriod.AFTERNOON) {
+        const started = await tx.attendanceEntry.count({ where: { attendanceSessionId: register.id, period } });
+        if (started === 0) throw { status: 409, message: "Start Afternoon before marking afternoon attendance" };
       }
-    }
-    const record = await prisma.attendanceEntry.upsert({
-      where: { attendanceSessionId_studentId_period: { attendanceSessionId: session.id, studentId, period } },
-      update: { status },
-      create: { studentId, attendanceSessionId: session.id, period, status },
+      return tx.attendanceEntry.upsert({
+        where: { attendanceSessionId_studentId_period: { attendanceSessionId: register.id, studentId, period } },
+        update: { status },
+        create: { studentId, attendanceSessionId: register.id, period, status },
+      });
     });
     return res.json(record);
   } catch (error: any) {
@@ -100,9 +104,7 @@ export async function markAllPresent(req: Request, res: Response) {
           data: { classId, teacherId: req.user!.id, date: day.date, termId, status: AttendanceSessionStatus.DRAFT },
         });
       }
-      if (session.status !== AttendanceSessionStatus.DRAFT) {
-        throw { status: 409, message: "Attendance session is locked" };
-      }
+      await lockDraftRegister(tx, session.id);
       if (period === AttendancePeriod.AFTERNOON) {
         const started = await tx.attendanceEntry.count({ where: { attendanceSessionId: session.id, period } });
         if (started === 0) throw { status: 409, message: "Start Afternoon before marking afternoon attendance" };
@@ -136,9 +138,7 @@ export async function startAfternoonAttendance(req: Request, res: Response) {
         where: { classId, date: { gte: day.date, lt: day.nextDay } }, orderBy: { id: "desc" },
       });
       if (!session) throw { status: 400, message: "Morning attendance has not been marked" };
-      if (session.status !== AttendanceSessionStatus.DRAFT) {
-        throw { status: 409, message: "Attendance session is locked" };
-      }
+      await lockDraftRegister(tx, session.id);
       const pupils = await pupilsInClassYear(tx, classId, await registerYear(tx, classId, day.date, session.termId));
       const morning = await tx.attendanceEntry.findMany({
         where: { attendanceSessionId: session.id, period: AttendancePeriod.MORNING,

@@ -252,13 +252,9 @@ router.get("/terms/:classId", async (req, res) => {
 
     // ✅ STEP 1 — VERIFY CLASS EXISTS
     const assigned = await prisma.teacherSubject.findFirst({
-      where: { classId, teacherId: req.user!.id, isActive: true },
+      where: { classId, teacherId: req.user!.id, isActive: true, class: { isArchived: false } },
       select: { id: true },
     });
-
-    if (!assigned) {
-      return res.status(403).json({ error: "Not assigned to this class" });
-    }
 
     // ✅ STEP 2 — FETCH TERMS
     const terms = await prisma.term.findMany({
@@ -268,6 +264,13 @@ router.get("/terms/:classId", async (req, res) => {
         { createdAt: "asc" },
       ],
     });
+
+    if (!assigned) {
+      // A former teacher may view, never change, the terms they taught.
+      const taught = [];
+      for (const term of terms) if (await historicalTeacherAllowed(prisma, req.user!.id, classId, term.id)) taught.push({ ...term, readOnly: true });
+      return taught.length ? res.json(taught) : res.status(403).json({ error: "Not assigned to this class" });
+    }
 
     if (terms.length === 0) {
       return res.status(404).json({
