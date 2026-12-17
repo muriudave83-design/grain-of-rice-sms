@@ -11,11 +11,7 @@ const currentAuthorizationFiles = [
   "controllers/teacherAssignmentController.ts",
   "controllers/assessmentController.ts",
   "controllers/attendance.controller.ts",
-  "controllers/attendance/getAttendanceSession.controller.ts",
   "controllers/attendance/markAttendance.controller.ts",
-  "controllers/gradebookController.ts",
-  "controllers/gradebookGrid.controller.ts",
-  "controllers/reportCardPdf.controller.ts",
   "middlewares/teacherAssignmentGuard.ts",
   "middlewares/ownershipMiddleware.ts",
   "routes/assessmentRoutes.ts",
@@ -36,6 +32,33 @@ test("current TeacherSubject authorization paths explicitly require active assig
     const source = read(file);
     assert.match(source, /isActive\s*:\s*true/, `${file} has no active-assignment predicate`);
   }
+});
+
+// These only read. A former teacher may view the terms they taught, so each asks historicalTeacherAllowed instead.
+const viewOnlyFiles = [
+  "controllers/attendance/getAttendanceSession.controller.ts",
+  "controllers/gradebookController.ts",
+  "controllers/gradebookGrid.controller.ts",
+  "controllers/reportCardPdf.controller.ts",
+];
+
+test("viewing past terms is checked per term, and the files that allow it cannot change records", () => {
+  for (const file of viewOnlyFiles) {
+    const source = read(file);
+    assert.match(source, /await historicalTeacherAllowed\(/, `${file} has no per-term check`);
+    assert.doesNotMatch(source, /\.(?:create|createMany|update|updateMany|upsert|delete|deleteMany)\(|\$executeRaw/, `${file} changes records`);
+  }
+  assert.match(read("services/historicalEnrollment.service.ts"), /term\.isActive && !term\.isLocked && await client\.teacherSubject\.findFirst\(\{ where: \{ teacherId, classId, isActive: true/);
+});
+
+test("every register change and transcript creation needs a current assignment, not past teaching", () => {
+  const mark = read("controllers/attendance/markAttendance.controller.ts"), save = read("controllers/attendance/saveAttendanceRecords.controller.ts");
+  assert.match(mark, /function canManageClass[\s\S]*?isActive: true, class: \{ isArchived: false \}/);
+  assert.equal(mark.match(/await canManageClass\(req\.user, classId\)/g)?.length, 3);
+  assert.ok(save.indexOf("await canManageClass(req.user, session.classId)") > 0 && save.indexOf("await canManageClass(") < save.indexOf("attendanceEntry.upsert"));
+  const transcripts = read("controllers/teacher.controller.ts").split("export const generateTranscripts")[1];
+  assert.match(transcripts, /isActive: true, class: \{ isArchived: false \}[\s\S]*?if \(!assigned\) \{\s*return res\.status\(403\)/);
+  for (const source of [mark, save, transcripts]) assert.doesNotMatch(source, /historicalTeacherAllowed/);
 });
 
 test("class-level access uses any active subject and subject writes retain subject identity", () => {

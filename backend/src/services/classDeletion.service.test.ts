@@ -134,10 +134,13 @@ test("active Admin class lists exclude archived classes while historical Class r
 
 test("teacher class lists, gradebook, attendance and discipline exclude archived classes", () => {
   for (const file of [
-    "../controllers/teacher.controller.ts", "../controllers/gradebookController.ts",
-    "../controllers/gradebookGrid.controller.ts", "../services/attendance/attendanceSession.service.ts",
+    "../controllers/teacher.controller.ts", "../controllers/attendance/markAttendance.controller.ts", "../services/attendance/attendanceSession.service.ts",
     "../services/teacherDiscipline.service.ts",
   ]) {
     assert.match(fs.readFileSync(path.resolve(__dirname, file), "utf8"), /isArchived:\s*false/, file);
+  }
+  // These two open single past terms for viewing, also after a class is archived, and so check the term instead.
+  for (const file of ["../controllers/gradebookController.ts", "../controllers/gradebookGrid.controller.ts"]) {
+    assert.match(fs.readFileSync(path.resolve(__dirname, file), "utf8"), /if\(!await historicalTeacherAllowed\(prisma,req\.user!\.id,[^)]*termId,subjectId\)\)return res\.status\(403\)/, file);
   }
 });

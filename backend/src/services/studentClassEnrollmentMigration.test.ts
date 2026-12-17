@@ -20,11 +20,12 @@ test("Phase 1 schema keeps subject Enrollment separate from class history", () =
   const subjectEnrollment = schema.match(/model Enrollment \{[\s\S]*?\n\}/)?.[0] || "";
   const classEnrollment = schema.match(/model StudentClassEnrollment \{[\s\S]*?\n\}/)?.[0] || "";
   assert.match(subjectEnrollment, /subjectId\s+Int/);
-  assert.doesNotMatch(subjectEnrollment, /classNameSnapshot|startedAt|status/);
+  assert.doesNotMatch(subjectEnrollment, /classNameSnapshot|startedAt|status|academicYear/);
   assert.match(classEnrollment, /classNameSnapshot\s+String/);
   assert.match(classEnrollment, /classId\s+Int\?/);
   assert.match(classEnrollment, /onDelete: SetNull/);
-  assert.doesNotMatch(classEnrollment, /academicYear/);
+  // Optional: older class history has no recorded year, and none may be invented for it.
+  assert.match(classEnrollment, /academicYear\s+String\?/);
 });
 
 test("archived Phase 1 migration remains staged and non-destructive", () => {
