@@ -330,6 +330,14 @@ test("F2. 2026 registers keep 2026 pupils", async () => {
   assert.ok(list.includes("Fay") && !list.includes("Ana"));
 });
 
+test("F2b. saving a whole 2026 register accepts its own pupils and refuses pupils who joined the class in 2027", async () => {
+  const session = await db.attendanceSession.findFirstOrThrow({ where: { classId: room.g5.id, status: "DRAFT", date: { gte: new Date("2026-12-09T20:00:00Z"), lt: new Date("2026-12-11") } } });
+  const save = (people: any[]) => post(`/api/attendance/sessions/${session.id}/records`, { records: people.map((person) => ({ studentId: person.id, status: "LATE" })) }, "teacher");
+  is(await save([pupil.Fay, pupil.Ana]), 400, /belong to this class/);
+  assert.equal(await db.attendanceEntry.count({ where: { attendanceSessionId: session.id, status: "LATE" } }), 0);
+  ok(await save([pupil.Fay]));
+});
+
 test("F3. 2026 results are still checked and published for the class of 2026", async () => {
   const seen = ok(await request(`/api/admin/result-publication/${room.g5.id}/${room.g5.term.id}`, token.admin));
   assert.ok(has(seen.pupils, pupil.Fay) && !has(seen.pupils, pupil.Ana));
