@@ -20,7 +20,7 @@ app.get("/protected", authenticate, (req, res) => {
 });
 
 async function withUser(
-  user: { id: number; email: string; role: Role; isActive: boolean; isArchived: boolean } | null,
+  user: { id: number; email: string; role: Role; isActive: boolean; isArchived: boolean; authVersion: number; mustChangePassword: boolean } | null,
   run: () => Promise<void>,
 ) {
   const findUnique = prisma.user.findUnique.bind(prisma.user);
@@ -34,7 +34,7 @@ async function withUser(
 
 test("active users retain access", async () => {
   await withUser(
-    { id: 1, email: "staff@test.local", role: Role.TEACHER, isActive: true, isArchived: false },
+    { id: 1, email: "staff@test.local", role: Role.TEACHER, isActive: true, isArchived: false, authVersion: 0, mustChangePassword: false },
     async () => {
       const response = await request(app)
         .get("/protected")
@@ -52,7 +52,7 @@ test("active users retain access", async () => {
 
 test("inactive users are rejected after token verification", async () => {
   await withUser(
-    { id: 2, email: "staff@test.local", role: Role.TEACHER, isActive: false, isArchived: false },
+    { id: 2, email: "staff@test.local", role: Role.TEACHER, isActive: false, isArchived: false, authVersion: 0, mustChangePassword: false },
     async () => {
       const response = await request(app)
         .get("/protected")
@@ -66,7 +66,7 @@ test("inactive users are rejected after token verification", async () => {
 
 test("archived users are rejected after token verification", async () => {
   await withUser(
-    { id: 3, email: "staff@test.local", role: Role.TEACHER, isActive: true, isArchived: true },
+    { id: 3, email: "staff@test.local", role: Role.TEACHER, isActive: true, isArchived: true, authVersion: 0, mustChangePassword: false },
     async () => {
       const response = await request(app)
         .get("/protected")
