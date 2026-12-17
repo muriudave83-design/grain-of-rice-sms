@@ -1,5 +1,6 @@
 import {historicalScope, historicalTeacherAllowed} from "../../services/historicalEnrollment.service";
 import { Request, Response } from "express";
+import { canManageClass } from "./markAttendance.controller";
 import { Role } from "@prisma/client";
 import { prisma } from "../../prisma/client";
 
@@ -39,13 +40,19 @@ export async function getAttendanceSession(req: Request, res: Response) {
       });
     }
 
+    const canEdit = await canManageClass(req.user, session.classId);
     if (req.user?.role === Role.TEACHER) {
-      const allowed=session.teacherId===req.user.id || (session.termId && await historicalTeacherAllowed(prisma,req.user.id,session.classId,session.termId));
+      const allowed=canEdit || session.teacherId===req.user.id || (session.termId && await historicalTeacherAllowed(prisma,req.user.id,session.classId,session.termId));
       if(!allowed)return res.status(403).json({message:"Forbidden"});
     }
 
     const students = await prisma.student.findMany({
-      where: session.termId ? await historicalScope(prisma,session.classId,session.termId) : {id:{in:session.entries.map(e=>e.studentId)}},
+      where: session.termId ? await historicalScope(prisma,session.classId,session.termId) : { OR: [
+        { id: { in: session.entries.map((entry) => entry.studentId) } },
+        // A register outside every term still lists the class while it is being filled in.
+        ...(session.status === "DRAFT" && canEdit ? [{ classId: session.classId, isArchived: false }] : []),
+      ] },
+      select: { id: true, firstName: true, lastName: true, admissionNo: true, classId: true },
       orderBy: [
         { firstName: "asc" },
         { lastName: "asc" }
@@ -56,6 +63,7 @@ export async function getAttendanceSession(req: Request, res: Response) {
       session,
       students,
       entries: session.entries,
+      canEdit,
     });
 
   } catch (error) {

@@ -111,6 +111,8 @@ export default function FinalGrades() {
 
   const selectedTerm = terms.find((term) => term.id === termId);
 
+  const readOnly = Boolean(selectedTerm?.readOnly);
+
   const handlePublish = async () => {
     if (!termId) return;
 
@@ -195,13 +197,14 @@ export default function FinalGrades() {
         ))}
       </select>
 
+      {readOnly && <p className="mb-4 text-gray-600">You no longer teach this class. You can view this term but not change it.</p>}
       {error && <p className="text-red-500 mb-4">{error}</p>}
       {loading && <p className="mb-4">Loading...</p>}
 
       <div className="mb-4 flex gap-2">
         <button
           onClick={handlePublish}
-          disabled={!termId || !selectedTerm || data.length === 0 || loading || publishing || published}
+          disabled={!termId || !selectedTerm || data.length === 0 || loading || publishing || published || readOnly}
           className="bg-blue-600 disabled:bg-gray-400 text-white px-4 py-2 rounded"
         >
           {publishing ? "Publishing..." : published ? "Published" : "Publish Final Grades"}
@@ -215,7 +218,7 @@ export default function FinalGrades() {
         </button>
         <button
           onClick={handleGenerateTranscripts}
-          disabled={!termId || !selectedTerm || data.length === 0 || loading || generating}
+          disabled={!termId || !selectedTerm || data.length === 0 || loading || generating || readOnly}
           className="bg-green-600 disabled:bg-gray-400 text-white px-4 py-2 rounded"
         >
           {generating ? "Generating..." : "Generate Transcripts"}

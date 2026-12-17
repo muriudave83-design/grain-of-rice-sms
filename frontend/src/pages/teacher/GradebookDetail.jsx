@@ -220,6 +220,9 @@ useEffect(() => {
       if (selected?.isLocked) {
         setTermLocked(true);
         setLockMessage("This term is locked.");
+      } else if (selected?.readOnly) {
+        setTermLocked(true);
+        setLockMessage("You no longer teach this class. You can view this term but not change it.");
       } else {
         setTermLocked(false);
         setLockMessage("");
@@ -1309,10 +1312,11 @@ useEffect(() => {
             <button
               type="button"
               role="menuitem"
+              disabled={termLocked}
               onClick={() =>
                 handleToggleLock(contextMenu.assignment)
               }
-              className="w-full px-3 py-2 text-left hover:bg-gray-100 cursor-pointer text-sm"
+              className="w-full px-3 py-2 text-left hover:bg-gray-100 cursor-pointer text-sm disabled:cursor-not-allowed disabled:text-gray-400"
             >
               {contextMenu.assignment.isLocked
                 ? "🔓 Unlock"
@@ -1323,8 +1327,9 @@ useEffect(() => {
               type="button"
               role="menuitem"
               title={contextMenu.assignment.deletionStatus === "PUBLISHED" ? "Delete scores and invalidate current published Grades" : contextMenu.assignment.deletionStatus === "SCORED" ? "Deleting requires typed confirmation and removes all scores" : "Delete assignment"}
+              disabled={termLocked}
               onClick={() => handleDeleteAssignment(contextMenu.assignment)}
-              className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-100"
+              className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-100 disabled:cursor-not-allowed disabled:text-gray-400"
             >
               {contextMenu.assignment.deletionStatus === "PUBLISHED" ? "Delete Published Assignment Data…" : contextMenu.assignment.deletionStatus === "SCORED" ? "🗑️ Delete scores & assignment…" : "🗑️ Delete"}
             </button>

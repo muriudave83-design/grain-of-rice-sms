@@ -122,10 +122,12 @@ export class AttendanceSessionService {
         throw { status: 409, message: "Attendance already submitted" };
       }
 
-      const updated = await tx.attendanceSession.update({
-        where: { id: sessionId },
+      const closed = await tx.attendanceSession.updateMany({
+        where: { id: sessionId, status: AttendanceSessionStatus.DRAFT },
         data: { status: AttendanceSessionStatus.SUBMITTED },
       });
+      if (closed.count !== 1) throw { status: 409, message: "Attendance already submitted" };
+      const updated = await tx.attendanceSession.findUniqueOrThrow({ where: { id: sessionId } });
 
       await createAuditLog({
         action: AuditAction.ATTENDANCE_SUBMITTED,

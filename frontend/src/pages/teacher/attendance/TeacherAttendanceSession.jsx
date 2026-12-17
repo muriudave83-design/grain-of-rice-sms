@@ -32,6 +32,7 @@ export default function TeacherAttendanceSession() {
   const [session, setSession] = useState(null);
   const [students, setStudents] = useState([]);
   const [entries, setEntries] = useState([]);
+  const [canEdit, setCanEdit] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -45,6 +46,7 @@ export default function TeacherAttendanceSession() {
       setSession(response.data.session);
       setStudents(response.data.students ?? []);
       setEntries(response.data.entries ?? []);
+      setCanEdit(response.data.canEdit !== false);
     } catch (requestError) {
       setError(requestError.response?.status ?? 500);
     } finally {
@@ -61,7 +63,7 @@ export default function TeacherAttendanceSession() {
   if (error === 403) return <p>Forbidden</p>;
   if (!session) return <p>Unable to load attendance.</p>;
 
-  const isDraft = session.status === "DRAFT";
+  const isDraft = session.status === "DRAFT" && canEdit;
   const afternoonStarted = entries.some((entry) => entry.period === "AFTERNOON");
   const date = new Date(session.date).toISOString().slice(0, 10);
   const statusFor = (studentId, period) =>

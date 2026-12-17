@@ -22,6 +22,9 @@ import { accessibleTeacherSubjectIds, activeHandoverForAssignment, TeacherSubjec
 import { calculatePointsPercentage } from "../services/assignmentPointsPercentage.service";
 
 
+// What a marks page needs about a pupil. Health notes and other personal details stay out.
+const rosterSelect = { id: true, firstName: true, lastName: true, admissionNo: true, classId: true } as const;
+
 // 🧠 HELPER — VALIDATE SCORE
 const isValidScore = (score: any) => {
   const n = Number(score);
@@ -56,7 +59,7 @@ export const getTeacherClasses = async (req: Request, res: Response) => {
     const teacherId = (req as any).user.id;
 
     const teacherSubjects = await prisma.teacherSubject.findMany({
-      where: { teacherId, OR:[{isActive:true},{assignments:{some:{term:{isLocked:true}}}},{academicTeachingAssignments:{some:{}}}], class: { isArchived: false } },
+      where: { teacherId, OR:[{isActive:true},{assignments:{some:{}}},{academicTeachingAssignments:{some:{}}}], class: { isArchived: false } },
       include: { class: true },
     });
 
@@ -64,7 +67,8 @@ export const getTeacherClasses = async (req: Request, res: Response) => {
 
     teacherSubjects.forEach((ts) => {
       if (ts.class) {
-        classesMap.set(ts.class.id, ts.class);
+        // isCurrent is false for a class the teacher has left: its past terms are for viewing only.
+        classesMap.set(ts.class.id, { ...ts.class, isCurrent: ts.isActive || Boolean(classesMap.get(ts.class.id)?.isCurrent) });
       }
     });
 
@@ -80,7 +84,7 @@ export const getTeacherSubjects = async (req: Request, res: Response) => {
     const teacherId = (req as any).user.id;
 
     const subjects = await prisma.teacherSubject.findMany({
-      where: { teacherId, OR:[{isActive:true},{assignments:{some:{term:{isLocked:true}}}},{academicTeachingAssignments:{some:{}}}], class: { isArchived: false } },
+      where: { teacherId, OR:[{isActive:true},{assignments:{some:{}}},{academicTeachingAssignments:{some:{}}}], class: { isArchived: false } },
       include: {
         class: true,
         subject: true,
@@ -101,10 +105,10 @@ export const getGradebook = async (req: Request, res: Response) => {
 
   try {
     const gradebook = await prisma.teacherSubject.findFirst({
-      where: { id: Number(id), teacherId: (req as any).user.id, ...(termId?{}:{isActive:true}), class: { isArchived: false } },
+      where: { id: Number(id), teacherId: (req as any).user.id, class: { isArchived: false } },
       include: {
         class: {
-          include: { students: true },
+          include: { students: { select: rosterSelect } },
         },
         subject: true,
       },
@@ -114,9 +118,13 @@ export const getGradebook = async (req: Request, res: Response) => {
       return res.status(404).json({ message: "Not found" });
     }
 
+    if (!termId && !gradebook.isActive) {
+      // Enough to choose a past term, without today's pupils.
+      return res.json({ ...gradebook, class: { ...gradebook.class, students: [] }, assignments: [] });
+    }
     if(termId){
       if(!await historicalTeacherAllowed(prisma,req.user!.id,gradebook.classId,termId,gradebook.subjectId))return res.status(403).json({message:"Not authorized for this historical term"});
-      gradebook.class.students=await prisma.student.findMany({where:await historicalScope(prisma,gradebook.classId,termId)});
+      gradebook.class.students=await prisma.student.findMany({where:await historicalScope(prisma,gradebook.classId,termId),select:rosterSelect});
     }
     const hasPublishedGrades = termId
       ? Boolean(await prisma.grade.findFirst({
@@ -867,7 +875,8 @@ export const generateTranscripts = async (req: Request, res: Response) => {
       return res.status(400).json({ error: "classId and termId are required" });
     }
 
-    const [assigned, term, students, classSubjects] = await Promise.all([
+    // Past terms are open to a former teacher for viewing only, so creating needs a current assignment.
+    const [assigned, term] = await Promise.all([
       prisma.teacherSubject.findFirst({
         where: { teacherId, classId, isActive: true, class: { isArchived: false } },
         select: { id: true },
@@ -876,6 +885,14 @@ export const generateTranscripts = async (req: Request, res: Response) => {
         where: { id: termId, classId },
         select: { id: true },
       }),
+    ]);
+    if (!assigned) {
+      return res.status(403).json({ error: "Not assigned to this class" });
+    }
+    if (!term) {
+      return res.status(400).json({ error: "Term does not belong to this class" });
+    }
+    const [students, classSubjects] = await Promise.all([
       prisma.student.findMany({
         where: await historicalScope(prisma,classId,termId),
         select: { id: true },
@@ -885,13 +902,6 @@ export const generateTranscripts = async (req: Request, res: Response) => {
         include: { subject: { select: { id: true, name: true } } },
       }),
     ]);
-
-    if (!await historicalTeacherAllowed(prisma,teacherId,classId,termId)) {
-      return res.status(403).json({ error: "Not assigned to this class" });
-    }
-    if (!term) {
-      return res.status(400).json({ error: "Term does not belong to this class" });
-    }
     if (students.length === 0) {
       return res.status(400).json({ error: "No active students are assigned to this class" });
     }
