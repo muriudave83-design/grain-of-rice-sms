@@ -6,13 +6,13 @@ import { FinalGradePublicationError, publishFinalGradesAtomically } from "./fina
 function legacyTransaction() {
   const calls: any = { grades: [], locked: null, raw: 0 };
   const tx = {
-    term: { findFirst: async () => ({ id: 4 }) },
+    term: { findFirst: async () => ({ id: 4, academicYear: "2026" }) },
     teacherSubject: { findMany: async () => [{
       id: 9, teacherId: 2, classId: 3, subjectId: 5,
       subject: { id: 5, name: "Mathematics" },
       assignments: [{ id: 10, title: "Test", weight: 1, maxPoints: 100, scores: [{ studentId: 20, score: 0 }] }],
     }] },
-    student: { findMany: async () => [{ id: 20, firstName: "Zero", lastName: "Score" }] },
+    student: { findMany: async () => [{ id: 20, classId: 3, placementStatus: "ENROLLED", classEnrollments: [], firstName: "Zero", lastName: "Score" }] },
     gradeContributionScope: { findMany: async (): Promise<any[]> => [] },
     assignment: { updateMany: async (args: any) => { calls.locked = args; return { count: 1 }; } },
     grade: { upsert: async (args: any) => { calls.grades.push(args); return args.create; } },

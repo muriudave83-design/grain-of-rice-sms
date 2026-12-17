@@ -1,0 +1,433 @@
+/** Academic-year rollover and the separation of 2026 from 2027. Made-up pupils only, in a fresh disposable local database. */
+import test, { after, before } from "node:test";
+import assert from "node:assert/strict";
+import { createHash, randomUUID } from "node:crypto";
+import { assignment, db, login, request, score, staffPassword, start, stop, suffix, user } from "./portalAcceptance.support";
+import { executeRollover } from "./academicRollover.service";
+import { historicalTeacherAllowed, resolveHistoricalTerm } from "./historicalEnrollment.service";
+import { pupilsInClassYear, schoolIsLocked, termState } from "./yearEnrollment.service";
+
+const BULK = 48; // extra pupils in each of the four classes, so the move is the size of a real school
+const root = "/api/admin/academic-rollover";
+const token: Record<string, string> = {};
+const room: Record<string, any> = {};
+const pupil: Record<string, any> = {};
+const term27: Record<string, any> = {};
+let admin: any, otherAdmin: any, teacher: any, maths: any, music: any, catFour: any, examFive: any, examNine: any, group: any, songs: any, plan: any;
+
+const post = (path: string, body: any, who = "admin") => request(path, token[who], body);
+const ok = (result: any) => { assert.ok(result.status < 300, `${result.status} ${JSON.stringify(result.data).slice(0, 400)}`); return result.data; };
+const is = (result: any, status: number, text?: RegExp) => { assert.equal(result.status, status, JSON.stringify(result.data).slice(0, 400)); if (text) assert.match(result.data.message, text); return result.data; };
+const ids = (list: any[]) => list.map((entry) => entry.studentId ?? entry.id).sort((a, b) => a - b);
+const has = (list: any[], person: any) => ids(list).includes(person.id);
+const makePreview = async (custom: any = plan, commandId: string = randomUUID()) => ok(await post(`${root}/preview`, { commandId, plan: custom }));
+const confirmOf = (op: any, extra: any = {}) => ({ previewHash: op.previewHash, confirmation: op.preview.confirmation, acknowledged: { moving: op.preview.moving, graduating: op.preview.counts.GRADUATE, held: op.preview.counts.HOLD }, ...extra });
+const rowOf = (op: any, person: any) => op.preview.rows.find((row: any) => row.studentId === person.id);
+
+/** Every academic record of 2026. Enrollments are compared separately, because closing one is the point of the move. */
+async function history() {
+  const term = { academicYear: "2026" };
+  const order = { orderBy: { id: "asc" as const } };
+  const data = [
+    await db.assignment.findMany({ where: { term }, ...order }),
+    await db.score.findMany({ where: { assignment: { term } }, ...order }),
+    await db.grade.findMany({ where: { term }, ...order }),
+    await db.reportCard.findMany({ where: { term }, include: { subjects: { orderBy: { id: "asc" } } }, ...order }),
+    await db.attendanceSession.findMany({ where: { date: { lt: new Date("2027-01-01") } }, include: { entries: { orderBy: { id: "asc" } } }, ...order }),
+    await db.combinedAssignment.findMany({ where: { period: { academicYear: "2026" } }, include: { children: true }, ...order }),
+    await db.term.findMany({ where: term, ...order }),
+  ];
+  return createHash("sha256").update(JSON.stringify(data)).digest("hex");
+}
+const placementState = async () => JSON.stringify([
+  await db.student.findMany({ select: { id: true, classId: true, placementStatus: true }, orderBy: { id: "asc" } }),
+  await db.studentClassEnrollment.findMany({ orderBy: { id: "asc" } }),
+  await db.academicTeachingAssignment.findMany({ orderBy: { id: "asc" } }),
+]);
+
+async function addPupil(name: string, schoolClass: any, extra: any = {}) {
+  const account = extra.login ? await user(`roll ${name}`, "STUDENT") : null;
+  const student = await db.student.create({ data: { firstName: "Synthetic", lastName: name, admissionNo: `Y-${name}-${suffix}`, classId: schoolClass.id, userId: account?.id } });
+  const enrolledIn = extra.enrolledIn ?? schoolClass;
+  await db.studentClassEnrollment.create({ data: { studentId: student.id, classId: enrolledIn.id, classNameSnapshot: enrolledIn.name, status: "CURRENT", academicYear: extra.year ?? null, startedAt: extra.year ? new Date("2026-01-05") : null, source: "SYNTHETIC" } });
+  pupil[name] = { ...student, account };
+}
+
+before(async () => {
+  await start();
+  process.env.ACADEMIC_ROLLOVER_ENABLED = "true";
+  assert.equal(await db.class.count(), 0, "Use a fresh database");
+  admin = await user("Year Admin", "ADMIN");
+  otherAdmin = await user("Second Admin", "ADMIN");
+  teacher = await user("Year Teacher", "TEACHER");
+  maths = await db.subject.create({ data: { name: "Mathematics" } });
+  music = await db.subject.create({ data: { name: "Music" } });
+  for (const name of ["Grade 4", "Grade 5", "Grade 8", "Grade 9"]) {
+    const created = await db.class.create({ data: { name } });
+    const term = await db.term.create({ data: { classId: created.id, name: "Term 3", academicYear: "2026", startDate: new Date("2026-08-31"), endDate: new Date("2026-12-18") } });
+    const subjects: any = {};
+    for (const subject of [maths, music]) {
+      const classSubject = await db.classSubject.create({ data: { classId: created.id, subjectId: subject.id } });
+      subjects[subject.name] = { classSubject, grant: await db.teacherSubject.create({ data: { classId: created.id, subjectId: subject.id, teacherId: teacher.id } }) };
+    }
+    room[name.replace("Grade ", "g")] = { ...created, term, ...subjects };
+  }
+  for (const name of ["Ana", "Ben", "Cora", "Dan", "Eve"]) await addPupil(name, room.g4, { login: name === "Ana" });
+  for (const name of ["Fay", "Gus"]) await addPupil(name, room.g5, { year: "2026" });
+  await addPupil("Hal", room.g8);
+  await addPupil("Ida", room.g9, { login: true });
+  await addPupil("Kip", room.g5, { enrolledIn: room.g4 }); // the two class records disagree
+  for (const key of ["g4", "g5", "g8", "g9"]) for (let index = 0; index < BULK; index++) {
+    await db.student.create({ data: { firstName: "Synthetic", lastName: `Bulk ${key} ${index}`, admissionNo: `B-${key}-${index}-${suffix}`, classId: room[key].id, classEnrollments: { create: { classId: room[key].id, classNameSnapshot: room[key].name, status: "CURRENT", source: "SYNTHETIC" } } } });
+  }
+  catFour = await assignment(room.g4.Mathematics.grant.id, room.g4.term.id, "CAT", 50);
+  examFive = await assignment(room.g5.Mathematics.grant.id, room.g5.term.id, "Exam", 100);
+  examNine = await assignment(room.g9.Mathematics.grant.id, room.g9.term.id, "Exam", 100);
+  for (const name of ["Ana", "Dan", "Eve"]) await score(pupil[name].id, catFour.id, 40, 50); // Ben has no mark. Cora has no record at all.
+  for (const name of ["Fay", "Gus", "Kip"]) await score(pupil[name].id, examFive.id, 60);
+  await score(pupil.Ida.id, examNine.id, 88);
+  // Ana and Ida have published 2026 report cards. Nobody else has one.
+  for (const [person, schoolClass, total] of [[pupil.Ana, room.g4, 80], [pupil.Ida, room.g9, 88]] as any[]) {
+    await db.grade.create({ data: { studentId: person.id, subjectId: maths.id, termId: schoolClass.term.id, total, average: total / 100 } });
+    await db.reportCard.create({ data: { studentId: person.id, termId: schoolClass.term.id, classId: schoolClass.id, total, average: total, status: "PUBLISHED", publishedAt: new Date(), subjects: { create: { subjectId: maths.id, total, average: total } } } });
+  }
+  // One register a class. Only Grade 8 submitted it.
+  for (const key of ["g4", "g5", "g8", "g9"]) {
+    const list = await db.student.findMany({ where: { classId: room[key].id, NOT: { id: pupil.Cora.id } }, select: { id: true } });
+    await db.attendanceSession.create({ data: { classId: room[key].id, teacherId: teacher.id, termId: room[key].term.id, date: new Date("2026-12-08T09:00:00Z"), status: key === "g8" ? "SUBMITTED" : "DRAFT", entries: { create: list.map((entry) => ({ studentId: entry.id, period: "MORNING" as const, status: "PRESENT" as const })) } } });
+  }
+  for (const [name, person] of Object.entries({ admin, otherAdmin, teacher, ana: pupil.Ana.account, ida: pupil.Ida.account })) token[name] = await login((person as any).email, staffPassword);
+  group = ok(await post("/api/admin/teaching-groups", { name: "Music 4 and 5", periodName: "Term 3", academicYear: "2026", lanes: ["g4", "g5"].map((key) => ({ classSubjectId: room[key].Music.classSubject.id, termId: room[key].term.id, assignmentOwnerTeacherSubjectId: room[key].Music.grant.id })) }));
+  songs = ok(await post(`/api/teacher/teaching-groups/${group.id}/assignments`, { periodId: group.periods[0].id, requestKey: "songs-2026", title: "Songs", maxPoints: 20 }, "teacher"));
+  plan = {
+    sourceYear: "2026", destinationYear: "2027",
+    classes: [
+      { sourceClassId: room.g4.id, action: "PROMOTE", destinationClassId: room.g5.id },
+      { sourceClassId: room.g5.id, action: "PROMOTE", destinationClassId: room.g8.id },
+      { sourceClassId: room.g8.id, action: "PROMOTE", destinationClassId: room.g9.id },
+      { sourceClassId: room.g9.id, action: "GRADUATE" },
+    ],
+    decisions: [
+      { studentId: pupil.Dan.id, action: "REPEAT", destinationClassId: room.g4.id, reason: "Agreed with the parent" },
+      { studentId: pupil.Eve.id, action: "LEAVE", reason: "Moving to another school" },
+    ],
+  };
+});
+after(stop);
+
+const terms27 = [{ name: "Term 1", startDate: "2027-01-05", endDate: "2027-04-02" }, { name: "Term 2", startDate: "2027-04-26", endDate: "2027-07-30" }];
+
+test("A1. only an administrator can use any part of it, and nothing works while it is switched off", async () => {
+  const calls: Array<[string, any?]> = [["options"], ["history"], ["year/preview", {}], ["year/prepare", {}], ["term/open", {}], ["term/close", {}], ["place", {}], ["preview", {}], ["x/execute", {}]];
+  for (const [path, body] of calls) {
+    assert.equal((await request(`${root}/${path}`, undefined, body)).status, 401);
+    for (const who of ["teacher", "ana"]) assert.equal((await request(`${root}/${path}`, token[who], body)).status, 403);
+  }
+  process.env.ACADEMIC_ROLLOVER_ENABLED = "false";
+  for (const [path, body] of calls) is(await request(`${root}/${path}`, token.admin, body), 403, /switched off/);
+  process.env.ACADEMIC_ROLLOVER_ENABLED = "true";
+});
+
+test("A2. suggestions: next grade, last grade graduates, and a missing next grade is left for the administrator", async () => {
+  const options = ok(await request(`${root}/options`, token.admin));
+  assert.deepEqual([options.currentYear, options.nextYear], ["2026", "2027"]);
+  const of = (key: string) => options.classes.find((entry: any) => entry.id === room[key].id).suggestion;
+  assert.deepEqual([of("g4").action, of("g4").destinationClassId], ["PROMOTE", room.g5.id]);
+  assert.equal(of("g5").action, "UNCLEAR");
+  assert.equal(of("g9").action, "GRADUATE");
+});
+
+test("A3. 2027 cannot be started by the older buttons while pupils are still in 2026", async () => {
+  const before = await db.term.count();
+  const body = { name: "Term 1", academicYear: "2027", startDate: "2027-01-05", endDate: "2027-04-02" };
+  is(await post("/api/terms", { ...body, classId: room.g4.id }), 409, /Pupils are still in 2026/);
+  for (const confirmation of ["START TERM 1", "START NEW TERM 1"]) assert.ok((await post("/api/terms/start-new-term", { ...body, confirmation })).status >= 400);
+  is(await post("/api/terms/start-new-term/preview", body), 409, /Pupils are still in 2026/);
+  assert.equal(await db.term.count(), before);
+});
+
+test("A4. preparing the year creates terms that are not open, repeats safely, and refuses overlaps", async () => {
+  const before = await history();
+  const prepare = (terms: any[], academicYear = "2027", confirmation = `PREPARE ${academicYear}`) => post(`${root}/year/prepare`, { academicYear, terms, confirmation });
+  const seen = ok(await post(`${root}/year/preview`, { academicYear: "2027", terms: terms27 }));
+  assert.equal(seen.create.length, 8);
+  assert.equal(await db.term.count({ where: { academicYear: "2027" } }), 0);
+  is(await prepare(terms27, "2027", "yes"), 400, /PREPARE 2027/);
+  is(await prepare([{ name: "Term 1", startDate: "2028-01-05", endDate: "2028-04-02" }], "2028"), 409, /2027 first/);
+  const results = await Promise.all([1, 2].map(() => prepare(terms27)));
+  assert.ok(results.some((result) => result.status === 200), JSON.stringify(results.map((result) => result.data)));
+  const again = ok(await prepare(terms27));
+  assert.deepEqual([again.created, again.unchanged, again.combinedPeriods], [0, 8, 0]);
+  const made = await db.term.findMany({ where: { academicYear: "2027" } });
+  assert.equal(made.length, 8);
+  assert.ok(made.every((term) => !term.isActive && !term.isLocked));
+  for (const key of ["g4", "g5", "g8", "g9"]) term27[key] = made.find((term) => term.name === "Term 1" && term.classId === room[key].id);
+  assert.equal(ok(await prepare([terms27[0], { ...terms27[1], endDate: "2027-07-29" }])).changed, 4);
+  is(await prepare([{ name: "Term 3", startDate: "2027-06-01", endDate: "2027-11-01" }]), 409, /overlaps Term 2/);
+  assert.equal(await history(), before);
+});
+
+test("A5. a prepared term is hidden from teachers and refuses all work", async () => {
+  const listed = ok(await request(`/api/teacher/terms/${room.g4.id}`, token.teacher));
+  assert.ok(!JSON.stringify(listed).includes("2027"), JSON.stringify(listed));
+  is(await post("/api/teacher/assignment", { title: "Early", teacherSubjectId: room.g4.Mathematics.grant.id, termId: term27.g4.id, maxPoints: 10, type: "TEST" }, "teacher"), 409, /not open/);
+  assert.equal((await post("/api/attendance/mark", { studentId: pupil.Ana.id, classId: room.g4.id, status: "PRESENT", period: "MORNING", date: "2027-01-11" }, "teacher")).status, 409);
+  is(await post(`${root}/term/open`, { academicYear: "2027", name: "Term 1", confirmation: "OPEN TERM 1 2027" }), 409, /Move pupils into 2027/);
+  is(await request(`/api/terms/${term27.g4.id}`, token.admin, { isLocked: true }, "PUT"), 409, /not been opened/);
+  assert.equal(await db.attendanceSession.count({ where: { date: { gte: new Date("2027-01-01") } } }), 0);
+});
+
+test("C1. unfinished marks, registers and report cards are reminders and block nobody", async () => {
+  const before = [await history(), await placementState()];
+  const op = await makePreview();
+  assert.deepEqual(op.preview.errors, []);
+  assert.equal(op.preview.unfinished.openTerms, 4);
+  assert.equal(op.preview.unfinished.unsubmittedRegisters, 3);
+  assert.ok(op.preview.unfinished.missingMarks > 0 && op.preview.unfinished.pupilsWithoutPublishedCard > 0);
+  assert.ok(op.preview.reminders.length >= 4);
+  assert.equal(rowOf(op, pupil.Ben).action, "PROMOTE"); // no mark for the CAT
+  assert.match(rowOf(op, pupil.Ben).notes.join(), /missing/);
+  assert.deepEqual([await history(), await placementState()], before, "a preview changes nothing");
+});
+
+test("C2. only pupils who are themselves unclear are held, each with a reason", async () => {
+  const op = await makePreview();
+  assert.deepEqual(ids(op.preview.rows.filter((row: any) => row.action === "HOLD")), ids([pupil.Cora, pupil.Kip]));
+  assert.match(rowOf(op, pupil.Cora).reason, /still at the school/);
+  assert.match(rowOf(op, pupil.Kip).reason, /do not agree/);
+  const total = 10 + BULK * 4;
+  assert.equal(op.preview.total, total);
+  assert.deepEqual(op.preview.counts, { PROMOTE: total - 4 - (BULK + 1), REPEAT: 1, GRADUATE: BULK + 1, LEAVE: 1, HOLD: 2 });
+  const incoming = Object.fromEntries(op.preview.destinations.map((entry: any) => [entry.className, entry.incoming]));
+  assert.deepEqual(incoming, { "Grade 4": 1, "Grade 5": BULK + 2, "Grade 8": BULK + 2, "Grade 9": BULK + 1 });
+});
+
+test("C3. the administrator can change one pupil, and an unusual choice needs a reason", async () => {
+  const withDecision = (decision: any) => makePreview({ ...plan, decisions: [...plan.decisions, decision] });
+  const ana = pupil.Ana.id;
+  assert.equal(rowOf(await withDecision({ studentId: pupil.Cora.id, action: "PROMOTE", destinationClassId: room.g5.id }), pupil.Cora).action, "PROMOTE");
+  assert.equal(rowOf(await withDecision({ studentId: ana, action: "HOLD" }), pupil.Ana).action, "HOLD");
+  assert.match(rowOf(await withDecision({ studentId: ana, action: "PROMOTE", destinationClassId: room.g8.id }), pupil.Ana).reason, /Give a reason/);
+  assert.equal(rowOf(await withDecision({ studentId: ana, action: "PROMOTE", destinationClassId: room.g8.id, reason: "Placed by assessment" }), pupil.Ana).action, "PROMOTE");
+  assert.match(rowOf(await withDecision({ studentId: ana, action: "PROMOTE", destinationClassId: room.g4.id }), pupil.Ana).reason, /repeat/);
+  assert.equal(rowOf(await withDecision({ studentId: pupil.Kip.id, action: "PROMOTE", destinationClassId: room.g8.id, reason: "x" }), pupil.Kip).action, "HOLD");
+  is(await post(`${root}/preview`, { commandId: randomUUID(), plan: { ...plan, decisions: [{ studentId: pupil.Dan.id, action: "REPEAT", destinationClassId: room.g4.id }] } }), 400, /reason/);
+  const withoutNine = await makePreview({ ...plan, classes: plan.classes.filter((entry: any) => entry.sourceClassId !== room.g9.id) });
+  assert.equal(rowOf(withoutNine, pupil.Ida).action, "HOLD"); // nobody graduates unless it was chosen
+});
+
+test("D1. confirming needs the right preview, the typed words, the right numbers and the same administrator", async () => {
+  const before = await placementState();
+  const op = await makePreview();
+  const run = (body: any, who = "admin") => post(`${root}/${op.id}/execute`, body, who);
+  is(await run(confirmOf(op, { previewHash: "other" })), 409);
+  is(await run(confirmOf(op, { confirmation: "rollover 2026 to 2027" })), 400, /ROLLOVER 2026 TO 2027/);
+  is(await run(confirmOf(op, { acknowledged: undefined })), 409, /numbers/);
+  is(await run(confirmOf(op, { acknowledged: { ...confirmOf(op).acknowledged, held: 0 } })), 409, /numbers/);
+  is(await run(confirmOf(op), "otherAdmin"), 403);
+  is(await post(`${root}/${randomUUID()}/execute`, confirmOf(op)), 404);
+  is(await post(`${root}/preview`, { commandId: op.id, plan: { ...plan, decisions: [] } }), 409);
+  assert.equal((await makePreview(plan, op.id)).previewHash, op.previewHash, "the same request returns the same preview");
+  assert.equal(await placementState(), before);
+});
+
+test("D2. a failure at any step undoes everything", async () => {
+  const op = await makePreview();
+  const before = [await placementState(), await history()];
+  for (const failAtStep of [1, 2, 3, 4, 5, 8]) {
+    await assert.rejects(executeRollover(db, admin.id, op.id, confirmOf(op), { failAtStep }), /Injected/);
+    assert.deepEqual([await placementState(), await history()], before, `step ${failAtStep}`);
+  }
+});
+
+test("D3. moving a pupil after the preview stops the old preview", async () => {
+  const op = await makePreview();
+  const before = await placementState();
+  await db.student.update({ where: { id: pupil.Hal.id }, data: { classId: room.g4.id } });
+  is(await post(`${root}/${op.id}/execute`, confirmOf(op)), 409, /changed since this preview/);
+  await db.student.update({ where: { id: pupil.Hal.id }, data: { classId: room.g8.id } });
+  assert.equal(await placementState(), before);
+});
+
+test("D4/E1. the move runs once when confirmed several times at once, after a late mark, and 2026 records do not change", async () => {
+  const op = await makePreview();
+  const late = await makePreview();
+  await score(pupil.Gus.id, examFive.id, 62); // a mark saved after the preview does not spoil it
+  const recordsBefore = await history();
+  const enrollmentsBefore = await db.studentClassEnrollment.findMany({ orderBy: { id: "asc" } });
+  const started = Date.now();
+  const results = await Promise.all([op, op, op, late].map((entry) => post(`${root}/${entry.id}/execute`, confirmOf(entry))));
+  console.log(`MEASURED ${op.preview.total} pupils, four confirmations at once: ${Date.now() - started} ms; statuses ${results.map((result) => result.status)}`);
+  assert.ok(results.some((result) => result.status === 200), JSON.stringify(results.map((result) => result.data)).slice(0, 500));
+  for (const result of results) assert.ok([200, 409].includes(result.status), JSON.stringify(result.data));
+  assert.equal(await db.academicRollover.count({ where: { status: "COMPLETED" } }), 1);
+  const completed = await db.academicRollover.findFirstOrThrow({ where: { status: "COMPLETED" } });
+  const [winner, loser] = completed.id === op.id ? [op, late] : [late, op];
+  assert.equal(ok(await post(`${root}/${winner.id}/execute`, confirmOf(winner))).status, "COMPLETED", "repeating returns the first result");
+  is(await post(`${root}/${loser.id}/execute`, confirmOf(loser)), 409, /already moved/);
+  assert.match((await makePreview()).preview.errors.join(), /already moved/);
+  assert.equal(await db.studentClassEnrollment.count({ where: { academicYear: "2027" } }), op.preview.moving - op.preview.counts.GRADUATE - op.preview.counts.LEAVE);
+  const current = await db.studentClassEnrollment.groupBy({ by: ["studentId"], where: { status: "CURRENT" }, _count: { _all: true } });
+  assert.ok(current.every((entry) => entry._count._all === 1));
+  const recordsAfter = await history();
+  console.log(`MEASURED 2026 records fingerprint before ${recordsBefore.slice(0, 16)} after ${recordsAfter.slice(0, 16)}`);
+  assert.equal(recordsAfter, recordsBefore);
+  for (const old of enrollmentsBefore) {
+    const now = await db.studentClassEnrollment.findUniqueOrThrow({ where: { id: old.id } });
+    assert.deepEqual([now.studentId, now.classId, now.classNameSnapshot, now.source, now.startedAt, now.createdAt], [old.studentId, old.classId, old.classNameSnapshot, old.source, old.startedAt, old.createdAt]);
+    if (old.studentId !== pupil.Kip.id) assert.equal(now.academicYear, "2026");
+  }
+  assert.equal((await db.studentClassEnrollment.findFirstOrThrow({ where: { studentId: pupil.Kip.id } })).academicYear, null, "no year is invented for a pupil whose records disagree");
+});
+
+test("D5. each pupil is where the preview said", async () => {
+  const of = (person: any) => db.student.findUniqueOrThrow({ where: { id: person.id }, include: { classEnrollments: { orderBy: { id: "asc" } } } });
+  const [ana, dan, ida, eve, cora] = [await of(pupil.Ana), await of(pupil.Dan), await of(pupil.Ida), await of(pupil.Eve), await of(pupil.Cora)];
+  assert.equal(ana.classId, room.g5.id);
+  assert.deepEqual(ana.classEnrollments.map((entry) => [entry.classId, entry.academicYear, entry.status]), [[room.g4.id, "2026", "HISTORICAL"], [room.g5.id, "2027", "CURRENT"]]);
+  assert.deepEqual([dan.classId, dan.classEnrollments.length], [room.g4.id, 2]);
+  assert.deepEqual([ida.classId, ida.placementStatus, ida.classEnrollments.map((entry) => entry.status)], [null, "GRADUATED", ["HISTORICAL"]]);
+  assert.deepEqual([eve.classId, eve.placementStatus], [null, "LEFT"]);
+  assert.deepEqual([cora.classId, cora.placementStatus, cora.classEnrollments.map((entry) => [entry.academicYear, entry.status])], [room.g4.id, "ENROLLED", [["2026", "CURRENT"]]]);
+});
+
+test("E2. pupils, including graduates, still sign in and see their 2026 results and class", async () => {
+  for (const [person, schoolClass, total] of [[pupil.Ana, room.g4, 80], [pupil.Ida, room.g9, 88]] as any[]) {
+    const fresh = await login(person.account.email, staffPassword);
+    const grades = ok(await request(`/api/student-portal/grades?termId=${schoolClass.term.id}`, fresh));
+    assert.match(JSON.stringify(grades), new RegExp(String(total)));
+    const card = JSON.stringify(ok(await request(`/api/report-cards/me/${schoolClass.term.id}`, fresh)));
+    assert.ok(card.includes(schoolClass.name), card.slice(0, 600));
+  }
+});
+
+const mark = (person: any, item: any, value: number, expectedScore: number | null = null) => post("/api/teacher/score", { studentId: person.id, assignmentId: item.id, score: value, expectedScore }, "teacher");
+const gradebook = async (key: string, term: any) => {
+  const data = ok(await request(`/api/teacher/gradebook/${room[key].Mathematics.grant.id}?termId=${term.id}`, token.teacher));
+  return data.class?.students ?? data.gradebook?.class?.students ?? data.students;
+};
+
+test("F1. with 2026 still open, its gradebooks hold 2026 pupils and late marks still save", async () => {
+  const four = await gradebook("g4", room.g4.term);
+  for (const name of ["Ana", "Ben", "Cora", "Dan", "Eve"]) assert.ok(has(four, pupil[name]), name);
+  assert.equal(four.length, BULK + 5);
+  const five = await gradebook("g5", room.g5.term);
+  assert.ok(has(five, pupil.Fay) && !has(five, pupil.Ana) && !has(five, pupil.Ben));
+  ok(await mark(pupil.Ben, catFour, 33)); // promoted to Grade 5, finished in Grade 4
+  assert.ok((await mark(pupil.Ana, examFive, 50)).status >= 400);
+  await post("/api/teacher/score/bulk", { updates: [{ studentId: pupil.Ana.id, assignmentId: examFive.id, score: 50, expectedScore: null }] }, "teacher");
+  assert.equal(await db.score.count({ where: { studentId: pupil.Ana.id, assignmentId: examFive.id } }), 0);
+});
+
+test("F2. 2026 registers keep 2026 pupils", async () => {
+  const at = (person: any, schoolClass: any, date: string) => post("/api/attendance/mark", { studentId: person.id, classId: schoolClass.id, status: "ABSENT", period: "MORNING", date }, "teacher");
+  ok(await at(pupil.Ben, room.g4, "2026-12-09"));
+  is(await at(pupil.Ben, room.g5, "2026-12-09"), 404, /2026/);
+  ok(await post("/api/attendance/mark-all", { classId: room.g5.id, period: "MORNING", date: "2026-12-10" }, "teacher"));
+  const made = await db.attendanceEntry.findMany({ where: { session: { classId: room.g5.id, date: { gte: new Date("2026-12-09T20:00:00Z"), lt: new Date("2026-12-11") } } }, select: { studentId: true } });
+  assert.ok(has(made, pupil.Fay) && !has(made, pupil.Ana));
+  const list = JSON.stringify(ok(await request(`/api/admin/attendance/class/${room.g5.id}?date=2026-12-10`, token.admin)));
+  assert.ok(list.includes("Fay") && !list.includes("Ana"));
+});
+
+test("F3. 2026 results are still checked and published for the class of 2026", async () => {
+  const seen = ok(await request(`/api/admin/result-publication/${room.g5.id}/${room.g5.term.id}`, token.admin));
+  assert.ok(has(seen.pupils, pupil.Fay) && !has(seen.pupils, pupil.Ana));
+});
+
+test("F4. combined classes stay in their own year", async () => {
+  const save = (person: any, value: number) => post(`/api/teacher/teaching-groups/${group.id}/scores`, { combinedAssignmentId: songs.id, studentId: person.id, score: value, expectedScore: null }, "teacher");
+  ok(await save(pupil.Ana, 15)); // now in Grade 5, so this must land in the 2026 Grade 4 part
+  const saved = await db.score.findFirstOrThrow({ where: { studentId: pupil.Ana.id, assignment: { title: "Songs" } }, include: { assignment: { include: { teacherSubject: true } } } });
+  assert.equal(saved.assignment.teacherSubject.classId, room.g4.id);
+  ok(await save(pupil.Fay, 12)); // now in Grade 8, which is outside the group
+});
+
+test("F5. Term 1 2027 opens after the move, without closing 2026", async () => {
+  is(await post(`${root}/term/open`, { academicYear: "2027", name: "Term 1", confirmation: "open" }), 400);
+  const open = () => post(`${root}/term/open`, { academicYear: "2027", name: "Term 1", confirmation: "OPEN TERM 1 2027" });
+  assert.equal(ok(await open()).classes, 4);
+  assert.equal(await db.term.count({ where: { academicYear: "2026", isActive: true, isLocked: false } }), 4);
+  is(await open(), 409, /no prepared term/);
+});
+
+test("F6. 2027 work uses only 2027 enrollments", async () => {
+  const five = await gradebook("g5", term27.g5);
+  assert.ok(has(five, pupil.Ana) && has(five, pupil.Ben) && !has(five, pupil.Fay) && !has(five, pupil.Kip));
+  assert.deepEqual(ids(await gradebook("g4", term27.g4)), ids([pupil.Dan])); // Cora is held, so not in 2027 yet
+  const quiz = ok(await post("/api/teacher/assignment", { title: "Quiz 2027", teacherSubjectId: room.g5.Mathematics.grant.id, termId: term27.g5.id, maxPoints: 10, type: "TEST" }, "teacher"));
+  ok(await mark(pupil.Ana, quiz, 9));
+  assert.ok((await mark(pupil.Fay, quiz, 9)).status >= 400);
+  const attend = (person: any, key: string) => post("/api/attendance/mark", { studentId: person.id, classId: room[key].id, status: "PRESENT", period: "MORNING", date: "2027-01-12" }, "teacher");
+  ok(await attend(pupil.Ana, "g5"));
+  is(await attend(pupil.Fay, "g5"), 404, /2027/);
+  is(await attend(pupil.Cora, "g4"), 404, /2027/);
+  const period = await db.teachingGroupPeriod.findFirstOrThrow({ where: { teachingGroupId: group.id, academicYear: "2027", name: "Term 1" } });
+  const section = async (periodId: number, key: string) => ok(await request(`/api/teacher/teaching-groups/${group.id}/gradebook?periodId=${periodId}`, token.teacher)).sections.find((entry: any) => entry.class.id === room[key].id).students;
+  const newFive = await section(period.id, "g5");
+  assert.ok(has(newFive, pupil.Ana) && !has(newFive, pupil.Fay));
+  assert.deepEqual(ids(await section(period.id, "g4")), ids([pupil.Dan]));
+  const oldFour = await section(group.periods[0].id, "g4");
+  assert.ok(has(oldFour, pupil.Ana) && has(oldFour, pupil.Eve));
+});
+
+test("G1. a held pupil is placed later, once, with a reason, and a wrong graduation can be put right", async () => {
+  const held = ok(await request(`${root}/options`, token.admin)).held;
+  assert.deepEqual(ids(held), ids([pupil.Cora, pupil.Kip]));
+  const body = { studentId: pupil.Cora.id, action: "PROMOTE", destinationClassId: room.g5.id };
+  is(await post(`${root}/place`, body), 400, /reason/);
+  // Edit Student must not move a held pupil, because that would rewrite the 2026 class.
+  is(await request(`/api/admin/students/${pupil.Cora.id}`, token.admin, { firstName: "Synthetic", lastName: "Cora", admissionNo: pupil.Cora.admissionNo, classId: room.g5.id }, "PUT"), 409, /Place them from Academic Year Rollover/);
+  const results = await Promise.all([1, 2, 3].map(() => post(`${root}/place`, { ...body, reason: "Confirmed with the parent" })));
+  assert.equal(results.filter((result) => result.status === 200).length, 1, JSON.stringify(results.map((result) => result.data)));
+  assert.equal(await db.studentClassEnrollment.count({ where: { studentId: pupil.Cora.id, academicYear: "2027" } }), 1);
+  assert.ok(has(await gradebook("g5", term27.g5), pupil.Cora));
+  assert.ok(!has(await gradebook("g4", term27.g4), pupil.Cora));
+  assert.ok(has(await gradebook("g4", room.g4.term), pupil.Cora));
+  ok(await post(`${root}/place`, { studentId: pupil.Ida.id, action: "REPEAT", destinationClassId: room.g9.id, reason: "Graduated by mistake" }));
+  assert.equal((await db.student.findUniqueOrThrow({ where: { id: pupil.Ida.id } })).placementStatus, "ENROLLED");
+  assert.equal(await db.auditLog.count({ where: { entityType: "AcademicRollover", metadata: { path: ["event"], equals: "PUPIL_PLACED" } } }), 2);
+});
+
+test("F7. after 2026 closes it is read-only and still correct, and 2027 carries on", async () => {
+  const seen = ok(await post(`${root}/term/reminders`, { academicYear: "2026", name: "Term 3" }));
+  assert.ok(seen.open === 4 && seen.reminders.length > 0);
+  const counts = async () => [await db.score.count(), await db.reportCard.count(), await db.attendanceEntry.count(), await db.attendanceSession.count({ where: { status: "DRAFT" } })];
+  const before = await counts();
+  ok(await post(`${root}/term/close`, { academicYear: "2026", name: "Term 3", confirmation: "CLOSE TERM 3 2026" }));
+  assert.deepEqual(await counts(), before, "closing submits, publishes and deletes nothing");
+  assert.ok((await mark(pupil.Ben, catFour, 34, 33)).status >= 400);
+  const four = await gradebook("g4", room.g4.term);
+  for (const name of ["Ana", "Ben", "Dan", "Eve"]) assert.ok(has(four, pupil[name]), name);
+  const five = await gradebook("g5", room.g5.term);
+  assert.ok(has(five, pupil.Fay) && !has(five, pupil.Ana));
+  assert.equal(await schoolIsLocked(db), false, "closing 2026 does not stop fees while 2027 is open");
+  assert.equal(await historicalTeacherAllowed(db, teacher.id, room.g4.id, room.g4.term.id), true);
+  await assert.rejects(resolveHistoricalTerm({ term: { findMany: async () => [{ id: 1 }, { id: 2 }] } }, room.g4.id, "Term 3"), /multiple years/);
+  assert.match(JSON.stringify(ok(await request(`/api/report-cards/me/${room.g4.term.id}`, token.ana))), /Grade 4/);
+});
+
+test("F8. unlocking a closed term opens it again instead of hiding it", async () => {
+  for (const expected of ["OPEN", "CLOSED"]) {
+    ok(await request(`/api/terms/${room.g9.term.id}/lock`, token.admin, {}, "PUT"));
+    assert.equal(termState(await db.term.findUniqueOrThrow({ where: { id: room.g9.term.id } })), expected);
+  }
+});
+
+test("G2. a pupil admitted after the move is recorded in 2027 and not in 2026", async () => {
+  const made = ok(await post("/api/admin/students", { firstName: "Synthetic", lastName: "Newcomer", admissionNo: `N-${suffix}`, classId: room.g5.id }));
+  const person = { id: made.student?.id ?? made.id };
+  const enrollment = await db.studentClassEnrollment.findFirstOrThrow({ where: { studentId: person.id } });
+  assert.deepEqual([enrollment.academicYear, enrollment.classId], ["2027", room.g5.id]);
+  assert.ok(has(await gradebook("g5", term27.g5), person));
+  assert.ok(!has(await gradebook("g5", room.g5.term), person));
+});
+
+test("G3. a transfer inside 2027 changes 2027 only", async () => {
+  ok(await request(`/api/admin/students/${pupil.Ben.id}`, token.admin, { firstName: "Synthetic", lastName: "Ben", admissionNo: pupil.Ben.admissionNo, classId: room.g8.id }, "PUT"));
+  assert.ok(has(await gradebook("g8", term27.g8), pupil.Ben));
+  assert.ok(!has(await pupilsInClassYear(db, room.g8.id, "2026"), pupil.Ben) && has(await pupilsInClassYear(db, room.g8.id, "2026"), pupil.Hal));
+  assert.ok(has(await gradebook("g4", room.g4.term), pupil.Ben));
+  const enrollments = await db.studentClassEnrollment.findMany({ where: { studentId: pupil.Ben.id }, orderBy: { id: "asc" } });
+  assert.deepEqual(enrollments.map((entry) => [entry.classId, entry.academicYear, entry.status]), [[room.g4.id, "2026", "HISTORICAL"], [room.g5.id, "2027", "HISTORICAL"], [room.g8.id, "2027", "CURRENT"]]);
+});

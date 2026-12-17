@@ -6,7 +6,8 @@ import { hashPassword } from "../utils/password";
 
 const url = new URL(process.env.DATABASE_URL ?? "invalid:");
 assert.equal(url.hostname, "127.0.0.1", "Refusing to run: not a local database");
-assert.equal(url.port, "55496");
+// 55498 is for a second copy of the same disposable cluster, so two pieces of work never share one.
+assert.ok(["55496", "55498"].includes(url.port), "Refusing to run: not the disposable port");
 assert.match(url.pathname, /^\/grain_portal_build_20261214(?:_\w+)?$/);
 process.env.JWT_SECRET ??= randomBytes(40).toString("hex");
 

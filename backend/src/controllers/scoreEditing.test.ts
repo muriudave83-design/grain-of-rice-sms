@@ -169,7 +169,7 @@ function combinedFixture() {
     id: classId, isActive: true, endedAt: null,
     classSubject: { classId, class: { isArchived: false }, subject: { isArchived: false } },
     members: [{ isActive: true, isAssignmentOwner: true, teacherSubject: { teacherId: 7, isActive: true } }],
-    termMappings: [{ teachingGroupPeriodId: 3, term: { id: classId + 100, isLocked: false, isActive: true } }],
+    termMappings: [{ teachingGroupPeriodId: 3, term: { id: classId + 100, academicYear: "2026", isLocked: false, isActive: true } }],
   }));
   const children = classes.map((lane) => ({ assignmentId: lane.id + 20, assignment: { id: lane.id + 20, maxPoints: 50, isLocked: false }, combinedAssignment: { teachingGroupPeriodId: 3 } }));
   const client = {
@@ -195,7 +195,8 @@ function combinedFixture() {
       }];
     },
     teachingGroup: { findFirst: async () => ({ id: 2, isActive: true, endedAt: null, classes }) },
-    student: { findFirst: async ({ where }: any) => ({ id: where.id, classId: where.id }) },
+    student: { findFirst: async ({ where }: any) => ({ id: where.id, classId: where.id, placementStatus: "ENROLLED", classEnrollments: [] }) },
+    combinedAssignment: { findFirst: async () => ({ teachingGroupPeriodId: classes[0].termMappings[0].teachingGroupPeriodId }) },
     combinedAssignmentChild: { findFirst: async ({ where }: any) => children.find((child) => child.assignmentId === where.teachingGroupClassId + 20) },
   };
   const write = async (studentId: number, score: number, teacherId = 7) => {

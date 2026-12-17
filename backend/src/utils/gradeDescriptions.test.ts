@@ -72,9 +72,12 @@ test("publication guard, authorization, active-student and Term scoping remain p
   const source = [
     "src/controllers/teacher.controller.ts",
     "src/services/finalGradePublication.service.ts",
+    "src/services/yearEnrollment.service.ts",
   ].map((file) => fs.readFileSync(path.resolve(process.cwd(), file), "utf8")).join("\n");
   assert.match(source, /every active student has a score for every assignment/);
   assert.match(source, /teacherId, classId/);
   assert.match(source, /id: termId, classId/);
-  assert.match(source, /classId, isArchived: false/);
+  // Active pupils come from the one rule for who is in a class for a year.
+  assert.match(source, /pupilsInClassYear\(tx, input\.classId, term\.academicYear/);
+  assert.match(source, /where: \{ isArchived: false, OR: \[\{ classId \}/);
 });
