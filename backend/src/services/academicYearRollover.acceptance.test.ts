@@ -343,6 +343,16 @@ test("F4. combined classes stay in their own year", async () => {
   ok(await save(pupil.Fay, 12)); // now in Grade 8, which is outside the group
 });
 
+test("F4b. 2026 results published after the move go to the 2026 class", async () => {
+  const path = `/api/admin/result-publication/${room.g5.id}/${room.g5.term.id}`;
+  const seen = ok(await request(path, token.admin));
+  assert.equal(seen.pupils.find((entry: any) => entry.studentId === pupil.Fay.id).status, "READY", JSON.stringify(seen.pupils.find((entry: any) => entry.studentId === pupil.Fay.id)));
+  ok(await post(path, { fingerprint: seen.fingerprint }));
+  const card = await db.reportCard.findFirstOrThrow({ where: { studentId: pupil.Fay.id } });
+  assert.deepEqual([card.classId, card.termId, card.status], [room.g5.id, room.g5.term.id, "PUBLISHED"]); // Fay is now in Grade 8
+  assert.equal(await db.reportCard.count({ where: { studentId: pupil.Ana.id, classId: room.g5.id } }), 0);
+});
+
 test("F5. Term 1 2027 opens after the move, without closing 2026", async () => {
   is(await post(`${root}/term/open`, { academicYear: "2027", name: "Term 1", confirmation: "open" }), 400);
   const open = () => post(`${root}/term/open`, { academicYear: "2027", name: "Term 1", confirmation: "OPEN TERM 1 2027" });

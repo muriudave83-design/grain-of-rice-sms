@@ -114,8 +114,8 @@ function Preview({ op, busy, onConfirm, onDecide }) {
   );
   return (
     <Section title="3. Check the preview" intro="Nothing has moved yet.">
-      <p className="font-medium">{preview.total} pupils: {preview.moving} will change and {preview.counts.HOLD} are held.</p>
-      <table className="text-sm"><tbody>
+      <p className="font-medium">{preview.total} pupils: {preview.moving} will change. Held: {preview.counts.HOLD}.</p>
+      <div className="overflow-x-auto"><table className="text-sm"><tbody>
         {preview.destinations.map((entry) => (
           <tr key={entry.classId} className="border-t">
             <td className="p-2">{entry.className} in {op.destinationYear}</td>
@@ -125,7 +125,7 @@ function Preview({ op, busy, onConfirm, onDecide }) {
         ))}
         <tr className="border-t"><td className="p-2">Graduating</td><td className="p-2">{plural(graduating.length, "pupil")}</td><td className="p-2">{graduating.length > 0 && <button type="button" className={quiet} aria-expanded={open === "graduate"} onClick={() => setOpen(open === "graduate" ? null : "graduate")}>{open === "graduate" ? "Hide names" : "Show names"}</button>}</td></tr>
         {leaving.length > 0 && <tr className="border-t"><td className="p-2">Leaving the school</td><td className="p-2">{plural(leaving.length, "pupil")}</td><td className="p-2">{leaving.map((row) => row.name).join(", ")}</td></tr>}
-      </tbody></table>
+      </tbody></table></div>
       {open && list(open === "graduate" ? graduating : preview.rows.filter((row) => row.destinationClassId === open))}
       {held.length > 0 && (
         <div className="rounded border border-amber-300 bg-amber-50 p-3 text-sm">
@@ -145,7 +145,7 @@ function Preview({ op, busy, onConfirm, onDecide }) {
       {preview.errors.length === 0 && preview.moving > 0 && (
         <div className="space-y-3 border-t pt-3">
           <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={checked} disabled={busy} onChange={(event) => setChecked(event.target.checked)} />
-            I have checked this: {preview.moving} pupils change, of whom {preview.counts.GRADUATE} graduate and {preview.counts.LEAVE} leave, and {preview.counts.HOLD} are held.</label>
+            I have checked this: {preview.moving} pupils change, of whom {preview.counts.GRADUATE} graduate and {preview.counts.LEAVE} leave. Held: {preview.counts.HOLD}.</label>
           <TypedConfirmation words={preview.confirmation} label="Move pupils" busy={busy} disabled={!checked} onConfirm={onConfirm} />
         </div>
       )}
@@ -270,7 +270,7 @@ export default function AcademicRollover() {
   const confirm = (confirmation) => act(async () => {
     const { data } = await api.post(`${BASE}/${op.id}/execute`, { previewHash: op.previewHash, confirmation, acknowledged: { moving: op.preview.moving, graduating: op.preview.counts.GRADUATE, held: op.preview.counts.HOLD } });
     setOp(null); setDecisions({}); setChoices({});
-    return `Done. ${data.result.moving} pupils changed and ${data.result.counts.HOLD} are held. ${data.sourceYear} records were not changed. Open Term 1 ${data.destinationYear} when you are ready.`;
+    return `Done. ${data.result.moving} pupils changed. Held: ${data.result.counts.HOLD}. ${data.sourceYear} records were not changed. Open Term 1 ${data.destinationYear} when you are ready.`;
   }, true);
 
   return (
@@ -284,7 +284,7 @@ export default function AcademicRollover() {
 
       {nextYear && !done && ready && (
         <Section title="2. Choose where pupils go" intro="Each class starts with the usual next grade. Change any that are wrong. A class left empty is held.">
-          <table className="text-sm"><thead><tr className="text-left"><th className="p-2">Class in {currentYear}</th><th className="p-2">Pupils</th><th className="p-2">Next step</th><th className="p-2">Class in {nextYear}</th></tr></thead><tbody>
+          <div className="overflow-x-auto"><table className="text-sm"><thead><tr className="text-left"><th className="p-2">Class in {currentYear}</th><th className="p-2">Pupils</th><th className="p-2">Next step</th><th className="p-2">Class in {nextYear}</th></tr></thead><tbody>
             {classes.filter((entry) => entry.pupils > 0).map((entry) => {
               const choice = choices[entry.id] ?? { action: "" };
               return (
@@ -297,7 +297,7 @@ export default function AcademicRollover() {
                 </tr>
               );
             })}
-          </tbody></table>
+          </tbody></table></div>
           <h3 className="pt-2 font-semibold">Pupils who need a different decision</h3>
           <div className="flex flex-wrap gap-3">
             <label className="text-sm">Class<select className={field} value={filter.classId} onChange={(event) => setFilter({ ...filter, classId: event.target.value })}><option value="">Any class</option>{classes.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
