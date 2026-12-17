@@ -177,7 +177,7 @@ function combinedFixture() {
     $transaction: async (callback: any) => callback(client),
     $queryRaw: async (query: any) => {
       if (query.sql.includes('FROM "Student"')) {
-        const studentId = query.values[0];
+        const studentId = query.values.find((value: any) => typeof value === "number"); // the year comes before it
         return [{ studentId, studentClassId: studentId, studentArchived: false }];
       }
       const assignmentId = query.values[0];
