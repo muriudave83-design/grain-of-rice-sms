@@ -123,6 +123,16 @@ async function main() {
     await until(`!${find}.parentElement.querySelector("button").disabled`);
     await run(`${find}.parentElement.querySelector("button").click()`);
   };
+  const repeatPick = async (heading, className, names, why) => {
+    const box = `[...document.querySelectorAll("section")].find((item) => item.querySelector("h2")?.textContent === ${JSON.stringify(heading)})`;
+    await until(`Boolean(${box})`);
+    await run(`(()=>{const el=${box}.querySelector("select");el.setAttribute("data-repeat","now");})()`);
+    await fill("[data-repeat=now]", await run(`[...document.querySelector("[data-repeat=now]").options].find((item) => item.textContent === ${JSON.stringify(className)}).value`));
+    await sleep(200);
+    for (const name of names) { await run(`[...${box}.querySelectorAll("li label")].find((item) => item.textContent.startsWith(${JSON.stringify(name)})).querySelector("input").click()`); await sleep(100); }
+    await fill('[aria-label="Reason for repeating"]', why); await sleep(200);
+    await run('document.querySelector("[data-repeat]").removeAttribute("data-repeat")');
+  };
   await setSize("computer");
   await login(data.admin.email, data.password, "/dashboard/admin");
   await shows("Academic Year Rollover");
@@ -139,11 +149,12 @@ async function main() {
   const chosen = await run(`document.querySelector('[aria-label="Next class for Grade 4"]').selectedOptions[0].textContent`);
   assert.equal(chosen, "Grade 5");
   assert.equal(await run(`document.querySelector('[aria-label="Next step for Grade 9"]').value`), "GRADUATE");
-  await fill('input:not([type]):not([autocomplete])', "TEST/5/1"); await shows("Same as the class");
-  const label = await run(`document.querySelector('[aria-label^="Decision for Amani"]').getAttribute("aria-label").replace("Decision for ", "")`);
-  await fill(`[aria-label="Decision for ${label}"]`, "REPEAT"); await sleep(200);
-  await fill(`[aria-label="Reason for ${label}"]`, "Agreed with the parent");
+  await repeatPick("Pupils who repeat", "Grade 5", ["Amani", "Baraka"], "Agreed with the parents");
   await both("2-choose");
+  await click("Mark as repeating (2)"); await shows("Repeating: 2"); await shows("Your choices are saved");
+  await open("/dashboard/admin/academic-rollover"); await shows("were kept (saved by Sample Admin)"); await shows("Repeating: 2");
+  passed.push("Two repeaters ticked with one reason, and still there after the page was closed and opened again");
+  await click("Remove"); await shows("Repeating: 1"); await shows("Your choices are saved");
   await click("Show the preview"); await shows("3. Check the preview"); await shows("55 pupils: 54 will change. Held: 1."); await shows("Held for a decision: 1"); await shows("still at the school");
   await both("3-preview");
   passed.push("Preview shows 55 pupils, 54 changing, 5 graduating, 1 repeating and 1 held with the reason");
@@ -160,12 +171,34 @@ async function main() {
   await fill(`[aria-label="${held}"]`, "Confirmed with the parent"); await sleep(200);
   await click("Save"); await shows("is placed."); await shows("No pupil is waiting for a 2027 class");
   passed.push("The held pupil is placed later with a reason");
+  await repeatPick("Change a pupil to repeating", "Grade 3", ["Chebet"], "Decided in January");
+  await click("Change to repeating (1)"); await shows("1 pupil changed to repeating in 2027."); await shows("Repeating: 2");
+  assert.equal(await prisma.studentClassEnrollment.count({ where: { source: { startsWith: "ROLLOVER_REPEAT" }, status: "CURRENT", classNameSnapshot: "Grade 3" } }), 1);
+  passed.push("A repeater found after the move is put back in Grade 3");
+  await shows("5 graduates");
+  await click("Did not graduate"); await sleep(200);
+  const reason = await run(`document.querySelector('[aria-label^="Reason for correcting"]').getAttribute("aria-label")`);
+  await fill(`[aria-label="${reason}"]`, "Marked by mistake"); await sleep(200);
+  await both("4b-graduates");
+  await click("Save the correction"); await shows("is back in Grade 9 for 2027."); await shows("4 graduates");
+  passed.push("Graduates are listed, and a wrong graduation is corrected on the screen");
   await typed("OPEN TERM 1 2027", "Open"); await shows("Term 1 2027 is open for 11 classes");
   assert.equal(await prisma.term.count({ where: { academicYear: "2026", isActive: true, isLocked: false } }), 11);
   await both("5-opened");
   passed.push("Term 1 2027 opened while all 2026 terms stayed open");
   await click("Close this term"); await shows("assignments are still open for marks");
   passed.push("Closing a term first lists what is unfinished");
+  await click("Check 2026"); await shows("Close Term 3 2026 first."); await click("Close", '[...document.querySelectorAll("section")].find((item) => item.textContent.startsWith("Finish a past year"))');
+  await typed("CLOSE TERM 3 2026", "Close"); await shows("Term 3 2026 is closed for 11 classes");
+  await click("Check 2026"); await typed("FINISH 2026", "Finish"); await shows("2026 is finished. Its records can be viewed but not changed or deleted."); await shows("view only");
+  await both("6-finished");
+  assert.equal(await prisma.finishedAcademicYear.count(), 1);
+  await click("Start preparing 2028"); await shows("1. Prepare 2028");
+  passed.push("2026 is closed and then finished for good, and 2028 can be prepared");
+  await setSize("computer");
+  await open("/dashboard/admin/terms"); await shows("Finished, view only");
+  await shot("7-terms");
+  passed.push("Term Management shows 2026 as finished, without edit, unlock or delete buttons");
 }
 
 main().then(() => null, (error) => error).then(async (error) => {

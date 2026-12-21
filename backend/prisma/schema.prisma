@@ -8,6 +8,8 @@ datasource db {
 }
 
 model User {
+  finishedAcademicYears FinishedAcademicYear[]
+  rolloverDrafts RolloverDraft[]
   rollovers AcademicRollover[]
   academicTeachingAssignments AcademicTeachingAssignment[]
   resultReleases StudentGradeRelease[]
@@ -819,4 +821,22 @@ model AcademicTeachingAssignment {
   subjectId Int
   @@unique([termId, teacherSubjectId])
   @@index([teacherId, termId])
+}
+
+/// A year nobody can change any more. Database triggers enforce it (migration 20261221000000).
+model FinishedAcademicYear {
+  finishedBy   User     @relation(fields: [finishedById], references: [id], onDelete: Restrict)
+  academicYear String   @id
+  finishedById Int
+  finishedAt   DateTime @default(now())
+}
+
+/// The administrator's unconfirmed rollover choices, so that closing the page loses nothing.
+model RolloverDraft {
+  savedBy    User     @relation(fields: [savedById], references: [id], onDelete: Restrict)
+  sourceYear String   @id
+  revision   Int      @default(1)
+  plan       Json
+  savedById  Int
+  updatedAt  DateTime @default(now())
 }

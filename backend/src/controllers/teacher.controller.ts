@@ -400,6 +400,7 @@ export const deleteAssignment = async (req: Request, res: Response) => {
       req.body?.confirmation,
     );
     if (result.status === "NOT_FOUND") return res.status(404).json({ message: "Assignment not found" });
+    if (result.status === "TERM_CLOSED") return res.status(409).json({ message: "This term is closed, so its assignments cannot be deleted" });
     if (result.status === "TERM_MISMATCH") return res.status(409).json({ message: "Assignment Term does not belong to its class" });
     if (result.status === "PUBLISHED_CONFIRMATION_REQUIRED") {
       return res.status(409).json({

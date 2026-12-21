@@ -79,8 +79,8 @@ export async function assertYearMayOpen(client: any, academicYear: string) {
   throw yearError(`Pupils are still in ${current}. Prepare ${academicYear} and move pupils with Academic Year Rollover first.`);
 }
 
-/** The academic year a register belongs to. A day outside every term counts in the year the school is working in. */
-export async function registerYear(client: any, classId: number, date: Date, termId?: number | null): Promise<string> {
+/** The academic year a register belongs to. A day outside every term counts in the year the school is working in. Refuses writing in a closed term. */
+export async function registerYear(client: any, classId: number, date: Date, termId?: number | null, viewing = false): Promise<string> {
   const { start, end } = inclusiveSchoolDateRange(date, date);
   const term = await client.term.findFirst({
     where: termId ? { id: termId } : { classId, startDate: { lte: end }, endDate: { gte: start } },
@@ -88,6 +88,7 @@ export async function registerYear(client: any, classId: number, date: Date, ter
   });
   if (term) {
     if (termState(term) === "PREPARED") throw yearError(`${term.name} ${term.academicYear} has not been opened yet.`);
+    if (!viewing && termState(term) === "CLOSED") throw yearError(`${term.name} ${term.academicYear} is closed, so its registers cannot be changed.`);
     return term.academicYear;
   }
   const day = String(date.getFullYear());

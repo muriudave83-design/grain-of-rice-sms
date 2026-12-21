@@ -11,6 +11,7 @@ import express from "express";
 import type { Request, Response } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
+import { explainFinishedYear } from "./services/finishedYear.service";
 import { prisma } from "./prisma/client";
 
 import authRoutes from "./routes/authRoutes";
@@ -83,6 +84,7 @@ app.options("*", cors(corsOptions));
 jwtSecret();
 app.use(express.json({limit:"128kb"}));
 app.use(cookieParser());
+app.use(explainFinishedYear);
 app.use(["/api/auth","/api/admin","/api/student-portal"],(_req,res,next)=>{res.setHeader("Cache-Control","no-store");next();});
 
 app.use((req, res, next) => {

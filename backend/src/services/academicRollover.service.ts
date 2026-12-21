@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
-import { suggestNextClass } from "./gradeLadder.service";
+import { byGrade, classLevel, suggestNextClass } from "./gradeLadder.service";
 import { classInYear, currentAcademicYear, openedByRollover, termState, yearError, yearPupilSelect } from "./yearEnrollment.service";
 
 /**
@@ -63,13 +63,16 @@ function normalize(raw: any): RolloverPlan {
 
 /** What the screen needs to start: years, classes with a suggested next class, and pupils. Changes nothing. */
 export async function rolloverOptions(client: any) {
-  const [currentYear, classes, terms, students, completed] = await Promise.all([
+  const [currentYear, classes, terms, students, completed, finished] = await Promise.all([
     currentAcademicYear(client),
     client.class.findMany({ where: { isArchived: false }, select: { id: true, name: true, _count: { select: { classSubjects: true } } }, orderBy: { name: "asc" } }),
     client.term.findMany({ where: { class: { isArchived: false } }, select: { name: true, academicYear: true, startDate: true, endDate: true, isActive: true, isLocked: true }, orderBy: [{ startDate: "asc" }, { id: "asc" }] }),
     client.student.findMany({ where: { isArchived: false, placementStatus: "ENROLLED" }, select: { id: true, firstName: true, lastName: true, admissionNo: true, classId: true }, orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }] }),
     client.academicRollover.findFirst({ where: { status: "COMPLETED" }, orderBy: { destinationYear: "desc" }, select: { id: true, sourceYear: true, destinationYear: true, completedAt: true } }),
+    client.finishedAcademicYear.findMany({ select: { academicYear: true, finishedAt: true } }),
   ]);
+  classes.sort(byGrade);
+  const draft = currentYear ? await client.rolloverDraft.findUnique({ where: { sourceYear: currentYear }, select: { revision: true, plan: true, updatedAt: true, savedBy: { select: { name: true } } } }) : null;
   const groups = new Map<string, any>();
   for (const term of terms) {
     const key = `${term.academicYear}|${term.name}`;
@@ -89,6 +92,10 @@ export async function rolloverOptions(client: any) {
     students,
     completed,
     held: completed ? await heldPupils(client, completed.destinationYear) : [],
+    moved: completed ? await movedPupils(client, completed) : [],
+    graduates: await graduates(client),
+    draft,
+    finished,
   };
 }
 
@@ -138,6 +145,7 @@ async function inspect(tx: any, plan: RolloverPlan) {
       if (decision.action === "HOLD") hold(decision.reason || "Held by the administrator");
       else if (decision.action === "PROMOTE" && to === student.classId) hold("Staying in the same class is a repeat. Choose Repeat and give the reason.");
       else if (decision.action === "PROMOTE" && !decision.reason && to !== choice?.destinationClassId && to !== usual) hold("Give a reason for moving this pupil to a class that is not the usual next one");
+      else if (decision.action === "REPEAT" && to !== student.classId && classLevel(className.get(to!) ?? "")?.level !== classLevel(student.class.name)?.level) hold("The class chosen for repeating is not this pupil's present grade. Choose again.");
       else go(decision.action, to, decision.reason || "Decided by the administrator");
     } else if (!choice) hold("No next class has been chosen for this class");
     else if (choice.action === "HOLD") hold("The whole class is held");
@@ -223,7 +231,7 @@ function summarize(rows: RolloverRow[]) {
   }
   return {
     total: rows.length, moving: rows.length - counts.HOLD, counts,
-    destinations: [...byClass.values()].sort((a, b) => a.className.localeCompare(b.className, "en", { numeric: true })),
+    destinations: [...byClass.values()].sort((a, b) => byGrade({ name: a.className }, { name: b.className })),
   };
 }
 
@@ -357,4 +365,82 @@ export async function placePupil(client: any, actorId: number, raw: any) {
     if (["P2002", "P2034"].includes(error.code)) throw rolloverError("This pupil was changed at the same moment. Nothing was saved. Refresh and check.", 409);
     throw error;
   }
+}
+
+/** Choices made before the move, kept so that closing the page or using another computer loses nothing. */
+export async function saveDraft(client: any, actorId: number, raw: any) {
+  const sourceYear = String(raw?.sourceYear ?? ""), expected = raw?.revision ?? null;
+  const choices = raw?.plan?.choices, decisions = raw?.plan?.decisions;
+  const plain = (value: any) => value && typeof value === "object" && !Array.isArray(value);
+  if (!/^\d{4}$/.test(sourceYear) || !plain(choices) || !plain(decisions)) throw rolloverError("These choices could not be read. Refresh the page.");
+  return client.$transaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ROLLOVER_LOCK})`;
+    await requireAdmin(tx, actorId);
+    if (sourceYear !== (await currentAcademicYear(tx))) throw rolloverError(`The school is no longer working in ${sourceYear}. Refresh the page.`, 409);
+    const existing = await tx.rolloverDraft.findUnique({ where: { sourceYear }, select: { revision: true, savedBy: { select: { name: true } } } });
+    if ((existing?.revision ?? null) !== expected) throw rolloverError(`${existing?.savedBy.name ?? "Another administrator"} changed these choices somewhere else. Refresh the page to see them.`, 409);
+    const data = { plan: { choices, decisions }, savedById: actorId, updatedAt: new Date(), revision: (existing?.revision ?? 0) + 1 };
+    return tx.rolloverDraft.upsert({ where: { sourceYear }, create: { sourceYear, ...data }, update: data, select: { revision: true, updatedAt: true } });
+  }, { maxWait: 10_000, timeout: 30_000 });
+}
+
+/** Pupils with a class in the new year, with last year's class beside it, so a repeater found late can be put back. */
+export async function movedPupils(client: any, op: { sourceYear: string; destinationYear: string }) {
+  const years = { in: [op.sourceYear, op.destinationYear] };
+  const pupils = await client.student.findMany({
+    where: { isArchived: false, placementStatus: "ENROLLED", classEnrollments: { some: { academicYear: op.destinationYear, status: "CURRENT" } } },
+    select: { id: true, firstName: true, lastName: true, admissionNo: true, classEnrollments: { where: { academicYear: years }, select: { id: true, classId: true, classNameSnapshot: true, academicYear: true, status: true }, orderBy: { id: "desc" } } },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+  });
+  return pupils.flatMap((pupil: any) => {
+    const before = pupil.classEnrollments.find((entry: any) => entry.academicYear === op.sourceYear);
+    const now = pupil.classEnrollments.find((entry: any) => entry.status === "CURRENT");
+    if (!before?.classId || !now) return [];
+    return [{ studentId: pupil.id, name: fullName(pupil), admissionNo: pupil.admissionNo, fromClassId: before.classId, fromClassName: before.classNameSnapshot, classId: now.classId, className: now.classNameSnapshot, repeating: before.classId === now.classId }];
+  });
+}
+
+/** After the move: puts pupils back in the class they were in last year, and records it as repeating. Last year is not touched. */
+export async function repeatAfterMove(client: any, actorId: number, raw: any) {
+  const studentIds: number[] = Array.isArray(raw?.studentIds) ? [...new Set<number>(raw.studentIds)] : [];
+  const reason = String(raw?.reason ?? "").trim().slice(0, 300);
+  if (!studentIds.length || studentIds.length > 500 || !studentIds.every(positive)) throw rolloverError("Choose the pupils who are repeating");
+  if (!reason) throw rolloverError("Give the reason these pupils are repeating");
+  try {
+    return await client.$transaction(async (tx: any) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ROLLOVER_LOCK})`;
+      await requireAdmin(tx, actorId);
+      const op = await tx.academicRollover.findFirst({ where: { status: "COMPLETED" }, orderBy: { destinationYear: "desc" } });
+      if (!op) throw rolloverError("Pupils have not moved to a new year yet. Mark repeaters before the preview.", 409);
+      const moved = new Map<number, any>((await movedPupils(tx, op)).map((pupil: any) => [pupil.studentId, pupil]));
+      const pupils = studentIds.map((id) => moved.get(id));
+      if (pupils.some((pupil) => !pupil)) throw rolloverError(`One of these pupils has no class in both ${op.sourceYear} and ${op.destinationYear}. Nothing was changed. Refresh the list.`, 409);
+      const already = pupils.filter((pupil) => pupil.repeating);
+      if (already.length) throw rolloverError(`Already repeating: ${already.map((pupil) => pupil.name).join(", ")}. Nothing was changed.`, 409);
+      const open = new Map<number, string>((await tx.class.findMany({ where: { id: { in: pupils.map((pupil) => pupil.fromClassId) }, isArchived: false, terms: { some: { academicYear: op.destinationYear } } }, select: { id: true, name: true } })).map((entry: any) => [entry.id, entry.name]));
+      const missing = pupils.find((pupil) => !open.has(pupil.fromClassId));
+      if (missing) throw rolloverError(`${missing.fromClassName} is not an active class prepared for ${op.destinationYear}`, 409);
+      const at = new Date();
+      for (const pupil of pupils) {
+        await tx.studentClassEnrollment.updateMany({ where: { studentId: pupil.studentId, status: "CURRENT" }, data: { status: "HISTORICAL", endedAt: at } });
+        await tx.studentClassEnrollment.create({ data: { studentId: pupil.studentId, classId: pupil.fromClassId, classNameSnapshot: open.get(pupil.fromClassId)!, academicYear: op.destinationYear, startedAt: at, status: "CURRENT", source: `ROLLOVER_REPEAT:${op.id}` } });
+        await tx.student.update({ where: { id: pupil.studentId }, data: { classId: pupil.fromClassId } });
+      }
+      await tx.auditLog.create({ data: { actorUserId: String(actorId), actorRole: "ADMIN", action: "USER_UPDATED", entityType: "AcademicRollover", entityId: op.id, metadata: { event: "PUPILS_REPEATING", studentIds, destinationYear: op.destinationYear, reason } } });
+      return { changed: pupils.length, academicYear: op.destinationYear };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, maxWait: 10_000, timeout: 60_000 });
+  } catch (error: any) {
+    if (["P2002", "P2034"].includes(error.code)) throw rolloverError("These pupils were changed at the same moment. Nothing was saved. Refresh and check.", 409);
+    throw error;
+  }
+}
+
+/** Everyone who has graduated, with the year and class they finished in. Their accounts and records stay. */
+export async function graduates(client: any) {
+  const pupils = await client.student.findMany({
+    where: { placementStatus: "GRADUATED" },
+    select: { id: true, firstName: true, lastName: true, admissionNo: true, isArchived: true, classEnrollments: { select: { classNameSnapshot: true, academicYear: true }, orderBy: { id: "desc" }, take: 1 } },
+    orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
+  });
+  return pupils.map((pupil: any) => ({ studentId: pupil.id, name: fullName(pupil), admissionNo: pupil.admissionNo, isArchived: pupil.isArchived, year: pupil.classEnrollments[0]?.academicYear ?? null, className: pupil.classEnrollments[0]?.classNameSnapshot ?? null }));
 }

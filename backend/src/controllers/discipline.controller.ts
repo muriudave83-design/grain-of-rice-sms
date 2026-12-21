@@ -81,6 +81,9 @@ export const addDiscipline = async (req: Request, res: Response) => {
   res.json(record);
 };
 
+const inClosedTerm = async (id: number) =>
+  Boolean(await prisma.discipline.findFirst({ where: { id, term: { isLocked: true } }, select: { id: true } }));
+
 // ✅ UPDATE DISCIPLINE
 export const updateDiscipline = async (req: Request, res: Response) => {
   const id = Number(req.params.id);
@@ -88,6 +91,8 @@ export const updateDiscipline = async (req: Request, res: Response) => {
 
   // 🔒 LOCK CHECK
   if (await checkSystemLock(res)) return;
+
+  if (await inClosedTerm(id)) return res.status(409).json({ message: "This term is closed" });
 
   const record = await prisma.discipline.update({
     where: { id },
@@ -108,6 +113,7 @@ export const deleteDiscipline = async (req: Request, res: Response) => {
   if (await checkSystemLock(res)) return;
 
   try {
+    if (await inClosedTerm(id)) return res.status(409).json({ message: "This term is closed" });
     await prisma.discipline.delete({
       where: { id },
     });

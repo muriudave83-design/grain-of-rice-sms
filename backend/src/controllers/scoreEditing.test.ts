@@ -5,7 +5,7 @@ import test from "node:test";
 const prismaModule = require("@prisma/client");
 let db: any;
 const OriginalClient = prismaModule.PrismaClient;
-prismaModule.PrismaClient = class { constructor() { return db; } };
+prismaModule.PrismaClient = class { constructor() { return Object.assign(db, { $extends: () => db }); } };
 db = {};
 const { upsertScore, bulkUpdateScores } = require("./teacher.controller");
 prismaModule.PrismaClient = OriginalClient;

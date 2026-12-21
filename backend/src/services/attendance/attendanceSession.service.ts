@@ -68,7 +68,7 @@ export class AttendanceSessionService {
           };
         }
 
-        await registerYear(tx, classId, date); // refuses a term that is not open yet
+        await registerYear(tx, classId, date); // refuses a term that is not open
         const termId = await resolveAttendanceTermId(tx, classId, date);
         return await tx.attendanceSession.create({
           data: {
@@ -123,6 +123,7 @@ export class AttendanceSessionService {
       if (session.status === AttendanceSessionStatus.SUBMITTED) {
         throw { status: 409, message: "Attendance already submitted" };
       }
+      await registerYear(tx, session.classId, session.date, session.termId); // refuses a closed term
 
       const closed = await tx.attendanceSession.updateMany({
         where: { id: sessionId, status: AttendanceSessionStatus.DRAFT },

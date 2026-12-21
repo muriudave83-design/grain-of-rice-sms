@@ -23,9 +23,10 @@ export async function publishFinalGradesAtomically(
       return await client.$transaction(async (tx: any) => {
         const term = await tx.term.findFirst({
           where: { id: input.termId, classId: input.classId },
-          select: { id: true, academicYear: true },
+          select: { id: true, academicYear: true, isActive: true, isLocked: true },
         });
         if (!term) throw new FinalGradePublicationError(400, "Term does not belong to this class");
+        if (term.isLocked || !term.isActive) throw new FinalGradePublicationError(409, "This term is closed. Its published grades are kept as they are.");
 
         const teacherSubjects = await tx.teacherSubject.findMany({
           where: {

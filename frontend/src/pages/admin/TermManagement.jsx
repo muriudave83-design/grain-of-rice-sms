@@ -187,13 +187,14 @@ export default function TermManagement() {
     try {
       const token = localStorage.getItem("token");
 
-      await fetch(`${API_URL}/terms/${id}/lock`, {
+      const res = await fetch(`${API_URL}/terms/${id}/lock`, {
         method: "PUT",
         credentials: "include",
         headers: {
           Authorization: `Bearer ${token}`,
         },
       });
+      if (!res.ok) alert((await res.json().catch(() => ({}))).message || "The term was not changed");
 
       fetchTerms();
     } catch (err) {
@@ -523,7 +524,11 @@ async function startNewTerm() {
               </div>
 
               <div className="text-sm">
-                {!t.isLocked && !t.isActive ? (
+                {t.isFinished ? (
+                  <span className="text-gray-700 font-semibold">
+                    Finished, view only
+                  </span>
+                ) : !t.isLocked && !t.isActive ? (
                   <span className="text-amber-700 font-semibold">
                     Prepared, not open
                   </span>
@@ -539,7 +544,7 @@ async function startNewTerm() {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            {!t.isFinished && <div className="flex gap-2">
               {/* EDIT */}
               <button
                 onClick={() =>
@@ -587,7 +592,7 @@ async function startNewTerm() {
               >
                 Delete Term Data
               </button>
-            </div>
+            </div>}
           </div>
         ))}
       </div>

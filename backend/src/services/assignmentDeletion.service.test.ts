@@ -7,7 +7,7 @@ import { deleteOwnedAssignment, PUBLISHED_DELETE_CONFIRMATION, SCORE_DELETE_CONF
 
 const assignment = (overrides: any = {}) => ({
   id: 10, title: "Assignment A", termId: 3,
-  teacherSubject: { subjectId: 7, classId: 6 }, term: { classId: 6 },
+  teacherSubject: { subjectId: 7, classId: 6 }, term: { classId: 6, isActive: true, isLocked: false },
   _count: { scores: 0 }, ...overrides,
 });
 

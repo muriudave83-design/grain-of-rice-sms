@@ -18,6 +18,10 @@ export function classLevel(name: string): { level: number; stream: string } | nu
   return level >= 1 && level <= FINAL_GRADE + 2 ? { level, stream } : null;
 }
 
+/** PP1, PP2, Grade 1 and so on. Names that show no single grade come last. */
+export const byGrade = (a: { name: string }, b: { name: string }) =>
+  (classLevel(a.name)?.level ?? 99) - (classLevel(b.name)?.level ?? 99) || a.name.localeCompare(b.name, "en", { numeric: true });
+
 export function suggestNextClass(source: SchoolClass, classes: SchoolClass[]): ClassSuggestion {
   const unclear = (reason: string): ClassSuggestion => ({ action: "UNCLEAR", destinationClassId: null, reason });
   const own = classLevel(source.name);

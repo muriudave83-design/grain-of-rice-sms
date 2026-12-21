@@ -141,7 +141,7 @@ router.get("/by-class", async (req, res) => {
 
     const result = await Promise.all(classes.map(async cls => {
       // The class as it was in the year of the chosen date.
-      const academicYear = await registerYear(prisma, cls.id, today).catch(() => null)
+      const academicYear = await registerYear(prisma, cls.id, today, null, true).catch(() => null)
       const students: any[] = academicYear ? await pupilsInClassYear(prisma, cls.id, academicYear, {
         attendanceEntries: {
           where: { session: { classId: cls.id, date: { gte: today, lt: tomorrow }, ...(termId !== undefined ? { termId } : {}) } },
@@ -215,7 +215,7 @@ router.get("/class/:classId", async (req, res) => {
       select: { id: true, termId: true },
       orderBy: { id: "desc" },
     })
-    const academicYear = await registerYear(prisma, classId, today, session?.termId).catch(() => null)
+    const academicYear = await registerYear(prisma, classId, today, session?.termId, true).catch(() => null)
     const pupils = academicYear ? await pupilsInClassYear(prisma, classId, academicYear) : []
     const sessionIds = session ? [session.id] : []
 

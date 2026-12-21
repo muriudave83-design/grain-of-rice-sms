@@ -6,7 +6,7 @@ import { FinalGradePublicationError, publishFinalGradesAtomically } from "./fina
 function legacyTransaction() {
   const calls: any = { grades: [], locked: null, raw: 0 };
   const tx = {
-    term: { findFirst: async () => ({ id: 4, academicYear: "2026" }) },
+    term: { findFirst: async () => ({ id: 4, academicYear: "2026", isActive: true, isLocked: false }) },
     teacherSubject: { findMany: async () => [{
       id: 9, teacherId: 2, classId: 3, subjectId: 5,
       subject: { id: 5, name: "Mathematics" },

@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { validateStartNewTermInput } from "./startNewTerm.service";
-import { requireAdmin, ROLLOVER_LOCK } from "./academicRollover.service";
+import { heldPupils, requireAdmin, ROLLOVER_LOCK } from "./academicRollover.service";
 import { currentAcademicYear, openedByRollover, termState, yearError } from "./yearEnrollment.service";
 
 /**
@@ -147,4 +147,52 @@ export async function setTermOpen(client: any, actorId: number, raw: any, open: 
     await audit(tx, actorId, academicYear, open ? "TERM_OPENED" : "TERM_CLOSED", { name, classes: ids.length });
     return { academicYear, name, classes: ids.length, state: open ? "OPEN" : "CLOSED" };
   }, locked).catch(guarded);
+}
+
+const FINISH_LOCK = 62112028; // the same number as in the database's refuse_finished_year()
+
+async function inspectFinish(client: any, academicYear: string) {
+  const terms = await client.term.findMany({ where: { academicYear }, select: { id: true, name: true, isActive: true, isLocked: true, class: { select: { isArchived: true } } } });
+  if (!terms.length) throw yearError("This year has no terms", 404);
+  const finished = await client.finishedAcademicYear.findUnique({ where: { academicYear } });
+  const current = await currentAcademicYear(client);
+  const blockers: string[] = [];
+  if (finished) blockers.push(`${academicYear} is already finished.`);
+  else if (!current || academicYear >= current) blockers.push(`The school is still working in ${academicYear}. Move pupils into the next year first.`);
+  else {
+    const held = (await heldPupils(client, current)).length;
+    if (held) blockers.push(`${held} held ${held === 1 ? "pupil has" : "pupils have"} no class in ${current} yet. Place them first.`);
+    const open = [...new Set(terms.filter((term: any) => !term.class.isArchived && termState(term) === "OPEN").map((term: any) => term.name))];
+    if (open.length) blockers.push(`Close ${open.join(" and ")} ${academicYear} first.`);
+  }
+  const termId = { in: terms.map((term: any) => term.id) };
+  const counts = {
+    unsubmittedRegisters: await client.attendanceSession.count({ where: { termId, status: "DRAFT" } }),
+    unpublishedCards: await client.reportCard.count({ where: { termId, status: { not: "PUBLISHED" } } }),
+  };
+  const reminders: string[] = [];
+  if (counts.unsubmittedRegisters) reminders.push(`${counts.unsubmittedRegisters} registers were never submitted and will stay that way.`);
+  if (counts.unpublishedCards) reminders.push(`${counts.unpublishedCards} report cards were never published. They cannot be published afterwards.`);
+  return { academicYear, blockers, reminders, counts, confirmation: `FINISH ${academicYear}` };
+}
+
+/** Changes nothing. */
+export const previewFinish = (client: any, raw: any) => inspectFinish(client, String(raw?.academicYear ?? ""));
+
+/** Makes a past year permanently read-only. Separate from closing a term, so late work can be completed first. */
+export async function finishYear(client: any, actorId: number, raw: any) {
+  return client.$transaction(async (tx: any) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ROLLOVER_LOCK})`;
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(${FINISH_LOCK})`;
+    await requireAdmin(tx, actorId);
+    const plan = await inspectFinish(tx, String(raw?.academicYear ?? ""));
+    if (raw?.confirmation !== plan.confirmation) throw yearError(`Type ${plan.confirmation} to confirm`, 400);
+    if (plan.blockers.length) throw yearError(plan.blockers.join(" "));
+    if (JSON.stringify(raw?.acknowledged) !== JSON.stringify(plan.counts)) throw yearError(`Something in ${plan.academicYear} changed since you checked it. Check it again.`);
+    // Terms of archived classes, or prepared terms nobody used, must not look open for ever.
+    await tx.term.updateMany({ where: { academicYear: plan.academicYear, isLocked: false }, data: { isActive: false, isLocked: true } });
+    const finished = await tx.finishedAcademicYear.create({ data: { academicYear: plan.academicYear, finishedById: actorId } });
+    await audit(tx, actorId, plan.academicYear, "YEAR_FINISHED", plan.counts);
+    return finished;
+  }, { maxWait: 10_000, timeout: 60_000 }).catch(guarded);
 }

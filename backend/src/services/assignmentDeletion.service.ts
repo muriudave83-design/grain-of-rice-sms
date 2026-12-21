@@ -6,6 +6,7 @@ export const PUBLISHED_DELETE_CONFIRMATION = "DELETE PUBLISHED ASSIGNMENT";
 export type AssignmentDeletionResult =
   | { status: "NOT_FOUND" }
   | { status: "TERM_MISMATCH" }
+  | { status: "TERM_CLOSED" }
   | { status: "PUBLISHED_CONFIRMATION_REQUIRED"; scoreCount: number; publishedGradeCount: number; title: string }
   | { status: "CONFIRMATION_REQUIRED"; scoreCount: number; title: string }
   | { status: "DELETED"; scoreCount: number; title: string; invalidatedGradeCount: number };
@@ -24,12 +25,13 @@ export async function deleteOwnedAssignment(
         title: true,
         termId: true,
         teacherSubject: { select: { subjectId: true, classId: true } },
-        term: { select: { classId: true } },
+        term: { select: { classId: true, isActive: true, isLocked: true } },
         _count: { select: { scores: true } },
       },
     });
     if (!assignment) return { status: "NOT_FOUND" };
     if (assignment.term.classId !== assignment.teacherSubject.classId) return { status: "TERM_MISMATCH" };
+    if (assignment.term.isLocked || !assignment.term.isActive) return { status: "TERM_CLOSED" };
 
     const publishedGradeCount = await tx.grade.count({
       where: {

@@ -2,8 +2,8 @@ import { Router } from "express";
 import { prisma } from "../prisma/client";
 import { authenticate } from "../middlewares/authMiddleware";
 import { requireRole } from "../middlewares/rolesMiddleware";
-import { executeRollover, placePupil, previewRollover, rolloverOptions } from "../services/academicRollover.service";
-import { prepareYear, previewYear, setTermOpen, termReminders } from "../services/academicYear.service";
+import { executeRollover, placePupil, previewRollover, repeatAfterMove, rolloverOptions, saveDraft } from "../services/academicRollover.service";
+import { finishYear, prepareYear, previewFinish, previewYear, setTermOpen, termReminders } from "../services/academicYear.service";
 
 const router = Router();
 router.use(authenticate, requireRole(["ADMIN"]));
@@ -24,6 +24,10 @@ router.post("/year/prepare", handle((req) => prepareYear(prisma, req.user.id, re
 router.post("/term/reminders", handle((req) => termReminders(prisma, req.body)));
 router.post("/term/open", handle((req) => setTermOpen(prisma, req.user.id, req.body, true)));
 router.post("/term/close", handle((req) => setTermOpen(prisma, req.user.id, req.body, false)));
+router.post("/year/finish/preview", handle((req) => previewFinish(prisma, req.body)));
+router.post("/year/finish", handle((req) => finishYear(prisma, req.user.id, req.body)));
+router.post("/draft", handle((req) => saveDraft(prisma, req.user.id, req.body)));
+router.post("/repeat", handle((req) => repeatAfterMove(prisma, req.user.id, req.body)));
 router.post("/place", handle((req) => placePupil(prisma, req.user.id, req.body)));
 router.post("/preview", handle((req) => previewRollover(prisma, req.user.id, req.body?.commandId, req.body?.plan)));
 router.post("/:id/execute", handle((req) => executeRollover(prisma, req.user.id, req.params.id, { previewHash: req.body?.previewHash, confirmation: req.body?.confirmation, acknowledged: req.body?.acknowledged })));

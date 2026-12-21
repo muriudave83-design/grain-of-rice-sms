@@ -89,6 +89,7 @@ export async function getTerms(
       },
     });
 
+    const finished = new Set((await prisma.finishedAcademicYear.findMany({ select: { academicYear: true } })).map((entry) => entry.academicYear));
     const formattedTerms = terms.map((term) => {
       const usageCount =
         term.assignments.length +
@@ -102,6 +103,7 @@ export async function getTerms(
 
       return {
         ...term,
+        isFinished: finished.has(term.academicYear),
 
         hasAcademicData:
           usageCount > 0,

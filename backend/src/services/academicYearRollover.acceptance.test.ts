@@ -17,7 +17,7 @@ let admin: any, otherAdmin: any, teacher: any, maths: any, music: any, catFour: 
 
 const post = (path: string, body: any, who = "admin") => request(path, token[who], body);
 const ok = (result: any) => { assert.ok(result.status < 300, `${result.status} ${JSON.stringify(result.data).slice(0, 400)}`); return result.data; };
-const is = (result: any, status: number, text?: RegExp) => { assert.equal(result.status, status, JSON.stringify(result.data).slice(0, 400)); if (text) assert.match(result.data.message, text); return result.data; };
+const is = (result: any, status: number, text?: RegExp) => { assert.equal(result.status, status, JSON.stringify(result.data).slice(0, 400)); if (text) assert.match(result.data.message ?? result.data.error, text); return result.data; };
 const ids = (list: any[]) => list.map((entry) => entry.studentId ?? entry.id).sort((a, b) => a - b);
 const has = (list: any[], person: any) => ids(list).includes(person.id);
 const makePreview = async (custom: any = plan, commandId: string = randomUUID()) => ok(await post(`${root}/preview`, { commandId, plan: custom }));
@@ -118,7 +118,7 @@ after(stop);
 const terms27 = [{ name: "Term 1", startDate: "2027-01-05", endDate: "2027-04-02" }, { name: "Term 2", startDate: "2027-04-26", endDate: "2027-07-30" }];
 
 test("A1. only an administrator can use any part of it, and nothing works while it is switched off", async () => {
-  const calls: Array<[string, any?]> = [["options"], ["history"], ["year/preview", {}], ["year/prepare", {}], ["term/open", {}], ["term/close", {}], ["place", {}], ["preview", {}], ["x/execute", {}]];
+  const calls: Array<[string, any?]> = [["options"], ["history"], ["year/preview", {}], ["year/prepare", {}], ["term/open", {}], ["term/close", {}], ["place", {}], ["draft", {}], ["repeat", {}], ["year/finish/preview", {}], ["year/finish", {}], ["preview", {}], ["x/execute", {}]];
   for (const [path, body] of calls) {
     assert.equal((await request(`${root}/${path}`, undefined, body)).status, 401);
     for (const who of ["teacher", "ana"]) assert.equal((await request(`${root}/${path}`, token[who], body)).status, 403);
@@ -214,6 +214,21 @@ test("C3. the administrator can change one pupil, and an unusual choice needs a 
   is(await post(`${root}/preview`, { commandId: randomUUID(), plan: { ...plan, decisions: [{ studentId: pupil.Dan.id, action: "REPEAT", destinationClassId: room.g4.id }] } }), 400, /reason/);
   const withoutNine = await makePreview({ ...plan, classes: plan.classes.filter((entry: any) => entry.sourceClassId !== room.g9.id) });
   assert.equal(rowOf(withoutNine, pupil.Ida).action, "HOLD"); // nobody graduates unless it was chosen
+});
+
+test("C4. choices are kept on the server, and two administrators cannot overwrite each other", async () => {
+  const save = (body: any, who = "admin") => post(`${root}/draft`, { sourceYear: "2026", ...body }, who);
+  const mine = { choices: { [room.g4.id]: { action: "PROMOTE", destinationClassId: room.g5.id } }, decisions: { [pupil.Dan.id]: { action: "REPEAT", destinationClassId: room.g4.id, reason: "Agreed with the parent" } } };
+  assert.equal(ok(await save({ revision: null, plan: mine })).revision, 1);
+  assert.equal(ok(await save({ revision: 1, plan: mine })).revision, 2);
+  is(await save({ revision: 1, plan: { choices: {}, decisions: {} } }, "otherAdmin"), 409, /Synthetic Year Admin changed these choices/);
+  is(await save({ revision: null, plan: { choices: {}, decisions: {} } }, "otherAdmin"), 409);
+  is(await save({ revision: 2, plan: { choices: [], decisions: null } }), 400);
+  is(await save({ sourceYear: "2025", revision: null, plan: mine }), 409, /no longer working in 2025/);
+  const kept = ok(await request(`${root}/options`, token.otherAdmin)).draft;
+  assert.deepEqual([kept.plan, kept.revision, kept.savedBy.name], [mine, 2, "Synthetic Year Admin"]);
+  const moved = await makePreview({ ...plan, decisions: [{ studentId: pupil.Dan.id, action: "REPEAT", destinationClassId: room.g5.id, reason: "x" }] });
+  assert.match(rowOf(moved, pupil.Dan).reason, /not this pupil's present grade/);
 });
 
 test("D1. confirming needs the right preview, the typed words, the right numbers and the same administrator", async () => {
@@ -448,4 +463,167 @@ test("G3. a transfer inside 2027 changes 2027 only", async () => {
   assert.ok(has(await gradebook("g4", room.g4.term), pupil.Ben));
   const enrollments = await db.studentClassEnrollment.findMany({ where: { studentId: pupil.Ben.id }, orderBy: { id: "asc" } });
   assert.deepEqual(enrollments.map((entry) => [entry.classId, entry.academicYear, entry.status]), [[room.g4.id, "2026", "HISTORICAL"], [room.g5.id, "2027", "HISTORICAL"], [room.g8.id, "2027", "CURRENT"]]);
+});
+
+test("H1. repeaters found after the move go back to last year's class together, recorded as repeating", async () => {
+  const [one, two] = await db.student.findMany({ where: { lastName: { in: ["Bulk g4 1", "Bulk g4 2"] } }, orderBy: { id: "asc" } });
+  const records = await history();
+  const listed = ok(await request(`${root}/options`, token.admin)).moved.find((entry: any) => entry.studentId === one.id);
+  assert.deepEqual([listed.fromClassId, listed.classId, listed.repeating], [room.g4.id, room.g5.id, false]);
+  const send = (studentIds: any, reason = "Repeating by agreement") => post(`${root}/repeat`, { studentIds, reason });
+  is(await send([one.id], " "), 400, /reason/);
+  is(await send([]), 400);
+  is(await send([one.id, pupil.Eve.id]), 409, /Nothing was changed/); // Eve left the school
+  assert.equal((await db.student.findUniqueOrThrow({ where: { id: one.id } })).classId, room.g5.id, "all or nothing");
+  assert.equal(ok(await send([one.id, two.id])).changed, 2);
+  is(await send([one.id]), 409, /Already repeating/);
+  for (const person of [one, two]) {
+    const enrollments = await db.studentClassEnrollment.findMany({ where: { studentId: person.id }, orderBy: { id: "asc" } });
+    assert.deepEqual(enrollments.map((entry) => [entry.classId, entry.academicYear, entry.status, entry.source?.split(":")[0]]), [[room.g4.id, "2026", "HISTORICAL", "SYNTHETIC"], [room.g5.id, "2027", "HISTORICAL", "ROLLOVER"], [room.g4.id, "2027", "CURRENT", "ROLLOVER_REPEAT"]]);
+    assert.ok(has(await gradebook("g4", term27.g4), person) && !has(await gradebook("g5", term27.g5), person) && has(await gradebook("g4", room.g4.term), person));
+  }
+  assert.equal(await history(), records);
+  assert.equal(await db.auditLog.count({ where: { entityType: "AcademicRollover", metadata: { path: ["event"], equals: "PUPILS_REPEATING" } } }), 1);
+});
+
+test("H2. graduates are listed by year, and one put back is no longer listed", async () => {
+  const list = ok(await request(`${root}/options`, token.admin)).graduates;
+  assert.equal(list.length, BULK); // Ida was put right in G1
+  assert.ok(list.every((entry: any) => entry.year === "2026" && entry.className === "Grade 9"));
+  assert.ok(!has(list, pupil.Ida));
+});
+
+test("H3. nobody can change registers, assignments, grades or discipline in a closed term", async () => {
+  const g5 = room.g5, day = { classId: g5.id, period: "MORNING", date: "2026-12-10" };
+  const before = await history();
+  const register = await db.attendanceSession.findFirstOrThrow({ where: { classId: g5.id, status: "DRAFT", termId: g5.term.id, date: { gte: new Date("2026-12-09T20:00:00Z") } } });
+  is(await post("/api/attendance/mark", { ...day, studentId: pupil.Fay.id, status: "ABSENT" }, "teacher"), 409, /closed/);
+  is(await post("/api/attendance/mark", { ...day, date: "2026-12-11", studentId: pupil.Fay.id, status: "ABSENT" }, "teacher"), 409, /closed/);
+  is(await post("/api/attendance/mark-all", day, "teacher"), 409, /closed/);
+  is(await post(`/api/attendance/class/${g5.id}/start-afternoon`, day, "teacher"), 409, /closed/);
+  is(await post(`/api/attendance/sessions/${register.id}/records`, { records: [{ studentId: pupil.Fay.id, status: "ABSENT" }] }, "teacher"), 409, /closed/);
+  is(await post(`/api/attendance/sessions/${register.id}/submit`, {}, "teacher"), 409, /closed/);
+  is(await request(`/api/teacher/assignment/${catFour.id}`, token.teacher, { confirmation: "DELETE PUBLISHED ASSIGNMENT" }, "DELETE"), 409, /closed/);
+  is(await request(`/api/teacher/assignment/${examFive.id}`, token.teacher, { confirmation: "DELETE ASSIGNMENT AND SCORES" }, "DELETE"), 409, /closed/);
+  is(await post(`/api/teacher/final-grades/${g5.id}/publish`, { termId: g5.term.id }, "teacher"), 409, /closed/);
+  assert.ok((await post("/api/teacher/assignment", { title: "Late", teacherSubjectId: g5.Mathematics.grant.id, termId: g5.term.id, type: "TEST" }, "teacher")).status >= 400);
+  const note = await db.discipline.create({ data: { studentId: pupil.Fay.id, termId: g5.term.id, type: "Late", notes: "Synthetic", recordedById: teacher.id } as any });
+  is(await request(`/api/discipline/${note.id}`, token.admin, { type: "x" }, "PUT"), 409, /closed/);
+  is(await request(`/api/discipline/${note.id}`, token.admin, {}, "DELETE"), 409, /closed/);
+  assert.equal(await history(), before);
+  // The administrator can still look at the old register.
+  assert.ok(JSON.stringify(ok(await request(`/api/admin/attendance/class/${g5.id}?date=2026-12-10`, token.admin))).includes("Fay"));
+});
+
+const finish = (extra: any = {}, year = "2026") => post(`${root}/year/finish`, { academicYear: year, confirmation: `FINISH ${year}`, ...extra });
+const check = async () => ok(await post(`${root}/year/finish/preview`, { academicYear: "2026" }));
+
+test("H4. a year is finished only when nobody is held and its terms are closed, after the typed words", async () => {
+  is(await finish({}, "2027"), 409, /still working in 2027/);
+  assert.match((await check()).blockers.join(), /1 held pupil has no class in 2027/); // Kip
+  ok(await post(`${root}/place`, { studentId: pupil.Kip.id, action: "PROMOTE", destinationClassId: room.g8.id, reason: "Class confirmed with the parent" }));
+  ok(await request(`/api/terms/${room.g9.term.id}/lock`, token.admin, {}, "PUT"));
+  assert.match((await check()).blockers.join(), /Close Term 3 2026 first/);
+  is(await finish({ acknowledged: (await check()).counts }), 409, /Close Term 3 2026/);
+  ok(await request(`/api/terms/${room.g9.term.id}/lock`, token.admin, {}, "PUT"));
+  const seen = await check();
+  assert.deepEqual(seen.blockers, []);
+  assert.ok(seen.counts.unsubmittedRegisters > 0 && seen.reminders.length > 0);
+  is(await finish({ confirmation: "finish 2026", acknowledged: seen.counts }), 400, /Type FINISH 2026/);
+  is(await finish({ acknowledged: { unsubmittedRegisters: 0, unpublishedCards: 0 } }), 409, /changed since you checked/);
+  assert.equal(await db.finishedAcademicYear.count(), 0);
+});
+
+/** One 2026 row in every protected table, so that none is protected only on paper. */
+async function fillEveryTable() {
+  const termId = room.g4.term.id, studentId = pupil.Ana.id, classId = room.g4.id, subjectId = maths.id;
+  const assessment = await db.assessment.create({ data: { title: "Old flow", type: "TEST", maxScore: 10, classId, subjectId, termId, date: new Date("2026-11-01"), weight: 1 } as any });
+  await db.assessmentScore.create({ data: { assessmentId: assessment.id, studentId, score: 5 } });
+  await db.transcript.create({ data: { studentId, classId, termId, entries: { create: { subjectName: "Mathematics", finalGrade: 80, letterGrade: "A" } } } as any });
+  await db.reportComment.create({ data: { studentId, termId, teacherSubjectId: room.g4.Mathematics.grant.id, comment: "Good" } });
+  await db.gradeContributionScope.create({ data: { classId, subjectId, termId, mode: "REVIEWING" } });
+  if (!(await db.studentGradeRelease.count({ where: { termId } }))) await db.studentGradeRelease.create({ data: { studentId, termId, subjectId, releasedById: admin.id, payload: {} } });
+}
+
+test("H5. after 2026 is finished no table lets go of a 2026 row, and nothing about it changed", async () => {
+  await fillEveryTable();
+  const before = await history();
+  const { counts } = await check();
+  const results = await Promise.all([1, 2, 3].map(() => finish({ acknowledged: counts })));
+  assert.equal(results.filter((result) => result.status === 200).length, 1, JSON.stringify(results.map((result) => result.data)));
+  is(await finish({ acknowledged: counts }), 409, /already finished/);
+  assert.equal(await history(), before);
+
+  const t = 'SELECT id FROM "Term" WHERE "academicYear" = \'2026\'';
+  const where: Record<string, string> = {
+    Term: `"academicYear" = '2026'`, StudentClassEnrollment: `"academicYear" = '2026'`, TeachingGroupPeriod: `"academicYear" = '2026'`,
+    Score: `"assignmentId" IN (SELECT id FROM "Assignment" WHERE "termId" IN (${t}))`, CombinedAssignmentChild: `"assignmentId" IN (SELECT id FROM "Assignment" WHERE "termId" IN (${t}))`,
+    AssessmentScore: `"assessmentId" IN (SELECT id FROM "Assessment" WHERE "termId" IN (${t}))`, ReportCardSubjectEntry: `"reportCardId" IN (SELECT id FROM "ReportCard" WHERE "termId" IN (${t}))`,
+    TranscriptEntry: `"transcriptId" IN (SELECT id FROM "Transcript" WHERE "termId" IN (${t}))`, AttendanceEntry: `"attendanceSessionId" IN (SELECT id FROM "AttendanceSession" WHERE "termId" IN (${t}))`,
+    CombinedAssignment: `"teachingGroupPeriodId" IN (SELECT id FROM "TeachingGroupPeriod" WHERE "academicYear" = '2026')`,
+  };
+  const guarded = await db.$queryRawUnsafe<any[]>(`SELECT c.relname AS name FROM pg_trigger g JOIN pg_class c ON c.oid = g.tgrelid WHERE g.tgname = 'refuse_finished_year' ORDER BY 1`);
+  assert.equal(guarded.length, 22);
+  for (const { name } of guarded) {
+    const rule = where[name] ?? `"termId" IN (${t})`;
+    const [{ count }] = await db.$queryRawUnsafe<any[]>(`SELECT count(*)::int AS count FROM "${name}" WHERE ${rule}`);
+    assert.ok(count > 0, `${name} has a 2026 row to try`);
+    await assert.rejects(db.$executeRawUnsafe(`UPDATE "${name}" SET id = id WHERE ${rule}`), /FINISHED_YEAR 2026/, name);
+    await assert.rejects(db.$executeRawUnsafe(`DELETE FROM "${name}" WHERE ${rule}`), name === "StudentGradeRelease" ? /FINISHED_YEAR 2026|Released snapshots/ : /FINISHED_YEAR 2026/, name); // released results already had their own lock
+  }
+  // A 2027 row cannot be turned into a 2026 one, and the finished mark cannot be removed.
+  await assert.rejects(db.assignment.updateMany({ where: { termId: term27.g5.id }, data: { termId: room.g5.term.id } }), /FINISHED_YEAR/);
+  await assert.rejects(db.finishedAcademicYear.deleteMany(), /FINISHED_YEAR/);
+  // A register outside every term belongs to the year of its date in Kenya: 22:00 UTC on 31 December is already 2027.
+  const outside = (date: string) => db.attendanceSession.create({ data: { classId: room.g4.id, teacherId: teacher.id, date: new Date(date), status: "DRAFT" } });
+  await assert.rejects(outside("2026-12-28T09:00:00Z"), /FINISHED_YEAR/);
+  await db.attendanceSession.delete({ where: { id: (await outside("2026-12-31T22:00:00Z")).id } });
+  assert.equal(await history(), before);
+});
+
+test("H6. every screen that could change 2026 says why it is refused, and viewing still works", async () => {
+  const before = await history();
+  const said = /2026 is finished/;
+  const term = room.g4.term;
+  is(await request(`/api/terms/${term.id}/lock`, token.admin, {}, "PUT"), 409, said);
+  is(await request(`/api/terms/${term.id}`, token.admin, { endDate: "2026-12-20" }, "PUT"), 409, said);
+  is(await request(`/api/terms/${term.id}/with-data`, token.admin, { confirmation: "DELETE TERM 3" }, "DELETE"), 409, said);
+  is(await request(`/api/admin/students/${pupil.Eve.id}/permanent`, token.admin, { confirmation: ok(await request(`/api/admin/students/${pupil.Eve.id}/permanent-delete-preview`, token.admin)).confirmationPhrase }, "DELETE"), 409, said);
+  is(await request(`/api/discipline/${(await db.discipline.findFirstOrThrow()).id}`, token.admin, {}, "DELETE"), 409);
+  assert.ok((await mark(pupil.Ben, catFour, 34, 33)).status >= 400);
+  assert.equal(await history(), before);
+  assert.ok(ok(await request("/api/terms?prepared=true", token.admin)).filter((entry: any) => entry.academicYear === "2026").every((entry: any) => entry.isFinished));
+  assert.equal((await gradebook("g4", term)).length, BULK + 5);
+  for (const [person, schoolClass] of [["ana", room.g4], ["ida", room.g9]] as any[]) {
+    assert.match(JSON.stringify(ok(await request(`/api/report-cards/me/${schoolClass.term.id}`, token[person]))), new RegExp(schoolClass.name));
+    ok(await request(`/api/student-portal/grades?termId=${schoolClass.term.id}`, token[person]));
+  }
+  assert.deepEqual(ok(await request(`${root}/options`, token.admin)).finished.map((entry: any) => entry.academicYear), ["2026"]);
+});
+
+test("H7. work in 2027 carries on: marks, registers, a transfer, a late repeater, a graduate put back, an archived pupil", async () => {
+  const before = await history();
+  const quiz = await db.assignment.findFirstOrThrow({ where: { title: "Quiz 2027" } });
+  ok(await mark(pupil.Ana, quiz, 8, 9));
+  ok(await post("/api/attendance/mark-all", { classId: room.g5.id, period: "MORNING", date: "2027-01-13" }, "teacher"));
+  const late = await db.student.findFirstOrThrow({ where: { lastName: "Bulk g5 7" } });
+  ok(await post(`${root}/repeat`, { studentIds: [late.id], reason: "Decided in January" }));
+  const graduate = await db.student.findFirstOrThrow({ where: { lastName: "Bulk g9 3" } });
+  ok(await post(`${root}/place`, { studentId: graduate.id, action: "REPEAT", destinationClassId: room.g9.id, reason: "Did not graduate" }));
+  const leaver = await db.student.findFirstOrThrow({ where: { lastName: "Bulk g8 9" } });
+  ok(await request(`/api/admin/students/${leaver.id}`, token.admin, {}, "DELETE"));
+  assert.equal(await history(), before);
+});
+
+test("H8. the next year works the same way: 2027 to 2028, with 2026 still untouched", async () => {
+  const before = await history();
+  ok(await post(`${root}/year/prepare`, { academicYear: "2028", terms: [{ name: "Term 1", startDate: "2028-01-04", endDate: "2028-04-01" }], confirmation: "PREPARE 2028" }));
+  const op = await makePreview({ ...plan, sourceYear: "2027", destinationYear: "2028", decisions: [] });
+  assert.deepEqual(op.preview.errors, []);
+  assert.equal(ok(await post(`${root}/${op.id}/execute`, confirmOf(op))).status, "COMPLETED");
+  const ana = await db.studentClassEnrollment.findMany({ where: { studentId: pupil.Ana.id }, orderBy: { id: "asc" } });
+  assert.deepEqual(ana.map((entry) => [entry.classNameSnapshot, entry.academicYear, entry.status]), [["Grade 4", "2026", "HISTORICAL"], ["Grade 5", "2027", "HISTORICAL"], ["Grade 8", "2028", "CURRENT"]]);
+  const years = new Set(ok(await request(`${root}/options`, token.admin)).graduates.map((entry: any) => entry.year));
+  assert.deepEqual([...years].sort(), ["2026", "2027"]);
+  assert.equal(await history(), before);
 });
