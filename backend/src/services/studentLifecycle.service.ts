@@ -13,10 +13,12 @@ export async function archiveStudent(client: any, studentId: number, now = new D
   return client.$transaction(async (tx: any) => {
     const student = await tx.student.findUnique({ where: { id: studentId }, include: { class: true } });
     if (!student || student.isArchived) throw failure("Active student not found", 404);
-    if (!student.classId || !student.class || student.class.isArchived) throw failure("Student has no active current class", 409);
     const current = await tx.studentClassEnrollment.findFirst({ where: { studentId, status: StudentClassEnrollmentStatus.CURRENT } });
-    if (!current || current.classId !== student.classId) throw failure("Current enrollment is inconsistent", 409);
-    await tx.studentClassEnrollment.update({ where: { id: current.id }, data: { status: StudentClassEnrollmentStatus.HISTORICAL, endedAt: now } });
+    // A pupil who graduated or left has no class any more, and can still be archived.
+    const finished = student.placementStatus !== "ENROLLED" && !student.classId && !current;
+    if (!finished && (!student.classId || !student.class || student.class.isArchived)) throw failure("Student has no active current class", 409);
+    if (!finished && (!current || current.classId !== student.classId)) throw failure("Current enrollment is inconsistent", 409);
+    if (current) await tx.studentClassEnrollment.update({ where: { id: current.id }, data: { status: StudentClassEnrollmentStatus.HISTORICAL, endedAt: now } });
     if (student.userId) await tx.user.update({ where: { id: student.userId }, data: { isArchived: true, isActive: false, authVersion:{increment:1} } });
     return tx.student.update({ where: { id: studentId }, data: { isArchived: true, archivedAt: now } });
   });

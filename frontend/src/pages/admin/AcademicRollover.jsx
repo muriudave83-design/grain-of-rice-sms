@@ -139,20 +139,20 @@ function Repeaters({ title, intro, pupils, classes, marked, busy, button: label,
   );
 }
 
-function Graduates({ graduates, correctYear, year, classes, busy, act }) {
+function Graduates({ graduates, left = false, correctYear, year, classes, busy, act }) {
   const years = [...new Set(graduates.map((entry) => entry.year ?? "Year not recorded"))].sort().reverse();
   const [chosen, setChosen] = useState("");
   const [fixing, setFixing] = useState(null);
   const shownYear = years.includes(chosen) ? chosen : years[0];
   const list = graduates.filter((entry) => (entry.year ?? "Year not recorded") === shownYear);
   return (
-    <Section title="Graduates" intro="Graduates keep their account, marks, registers and report cards.">
-      <label className="block max-w-xs text-sm">Year<select aria-label="Graduation year" className={field} value={shownYear} onChange={(event) => { setChosen(event.target.value); setFixing(null); }}>{years.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</select></label>
-      <p className="text-sm">{plural(list.length, "graduate")}</p>
+    <Section title={left ? "Pupils who left" : "Graduates"} intro={left ? "Their marks, registers and report cards are kept." : "Graduates keep their account, marks, registers and report cards."}>
+      <label className="block max-w-xs text-sm">Year<select aria-label={left ? "Year they left" : "Graduation year"} className={field} value={shownYear} onChange={(event) => { setChosen(event.target.value); setFixing(null); }}>{years.map((entry) => <option key={entry} value={entry}>{entry}</option>)}</select></label>
+      <p className="text-sm">{plural(list.length, left ? "leaver" : "graduate")}</p>
       <ul className="max-h-96 overflow-y-auto text-sm">{list.map((pupil) => (
         <li key={pupil.studentId} className="space-y-2 border-t py-2">
           <div className="flex flex-wrap items-center gap-2"><span>{pupil.name}, {pupil.admissionNo}, {pupil.className ?? "no class"}</span>
-            {shownYear === correctYear && !pupil.isArchived && fixing?.id !== pupil.studentId && <button type="button" className={quiet} disabled={busy} aria-label={`Correct ${pupil.name}`} onClick={() => setFixing({ id: pupil.studentId, classId: classes.find((entry) => entry.name === pupil.className)?.id ?? null, reason: "" })}>Did not graduate</button>}</div>
+            {shownYear === correctYear && !pupil.isArchived && fixing?.id !== pupil.studentId && <button type="button" className={quiet} disabled={busy} aria-label={`Correct ${pupil.name}`} onClick={() => setFixing({ id: pupil.studentId, classId: classes.find((entry) => entry.name === pupil.className)?.id ?? null, reason: "" })}>{left ? "Did not leave" : "Did not graduate"}</button>}</div>
           {fixing?.id === pupil.studentId && <div className="flex flex-wrap items-center gap-2">
             <ClassSelect label={`${year} class for ${pupil.name}`} value={fixing.classId} classes={classes} disabled={busy} onChange={(classId) => setFixing({ ...fixing, classId })} />
             <input aria-label={`Reason for correcting ${pupil.name}`} placeholder="Reason" className="rounded border p-2" value={fixing.reason} disabled={busy} onChange={(event) => setFixing({ ...fixing, reason: event.target.value })} />
@@ -390,7 +390,7 @@ export default function AcademicRollover() {
 
   if (!options) return <p role="status" className="p-4">{message.text || "Loading"}</p>;
 
-  const { classes, students, currentYear, nextYear, completed, held, terms, moved, graduates, finished } = options;
+  const { classes, students, currentYear, nextYear, completed, held, terms, moved, graduates, leavers, finished } = options;
   const done = completed && completed.destinationYear === currentYear;
   const classNames = Object.fromEntries(classes.map((entry) => [entry.id, entry.name]));
   const ready = terms.some((term) => term.academicYear === nextYear);
@@ -481,6 +481,7 @@ export default function AcademicRollover() {
       <Terms terms={terms} busy={busy} act={act} />
 
       {graduates.length > 0 && <Graduates graduates={graduates} correctYear={done ? completed.sourceYear : null} year={currentYear} classes={classes} busy={busy} act={act} />}
+      {leavers.length > 0 && <Graduates left graduates={leavers} correctYear={done ? completed.sourceYear : null} year={currentYear} classes={classes} busy={busy} act={act} />}
       {pastYears.length > 0 && <FinishYears years={pastYears} finished={finished} busy={busy} act={act} />}
 
       {history.length > 0 && <Section title="Earlier moves"><ul className="text-sm">{history.map((entry) => <li key={entry.id}>{entry.sourceYear} to {entry.destinationYear}: {entry.result?.moving ?? 0} pupils changed, {entry.result?.counts?.HOLD ?? 0} held, confirmed by {entry.actor?.name ?? "an administrator"} on {new Date(entry.completedAt).toLocaleString()}</li>)}</ul></Section>}

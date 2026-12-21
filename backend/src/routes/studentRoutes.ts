@@ -9,9 +9,15 @@ import { authorizeStudentAccess } from "../middlewares/ownershipMiddleware";
 import { getStudentTranscript, updateHealth } from "../controllers/student.controller";
 import { summarizeAttendanceDays } from "../services/attendance/attendanceDomain";
 import { loadReportAttendance } from "../services/attendance/reportAttendance.service";
+import { yearForNewEnrollment } from "../services/yearEnrollment.service";
+import { archiveStudent, restoreStudent } from "../services/studentLifecycle.service";
 import { getOperationalStudentForUser } from "../services/studentOperational.service";
 
 const router = Router();
+
+/** Every new pupil is recorded in their class, or they would be missing from its lists after a rollover. */
+const firstEnrollment = async (schoolClass: { id: number; name: string }) => ({ classId: schoolClass.id, classNameSnapshot: schoolClass.name, academicYear: await yearForNewEnrollment(prisma), startedAt: new Date(), status: "CURRENT" as const, source: "ADMISSION" });
+
 // ✅ TEST ROUTE (NO AUTH)
 router.get("/test", (_req, res) => {
   res.json({ message: "student routes working ✅" });
@@ -136,6 +142,7 @@ router.post(
           admissionNo,
           dob: dob ? new Date(dob) : null,
           userId,
+          classEnrollments: { create: await firstEnrollment(existingClass) },
         },
       });
 
@@ -267,15 +274,12 @@ router.delete(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      await prisma.student.update({
-        where: { id: Number(req.params.id) },
-        data: { isArchived: true },
-      });
+      await archiveStudent(prisma, Number(req.params.id));
 
       res.json({ message: "Student archived" });
-    } catch (err) {
+    } catch (err: any) {
 
-      res.status(500).json({ error: "Failed to archive student" });
+      res.status(err.status || 500).json({ error: err.status ? err.message : "Failed to archive student" });
     }
   }
 );
@@ -287,15 +291,14 @@ router.put(
   requireRole(["ADMIN"]),
   async (req, res) => {
     try {
-      await prisma.student.update({
-        where: { id: Number(req.params.id) },
-        data: { isArchived: false },
-      });
+      const student = await prisma.student.findUnique({ where: { id: Number(req.params.id) }, select: { classId: true } });
+      if (!student?.classId) return res.status(409).json({ error: "Choose a class when restoring this pupil" });
+      await restoreStudent(prisma, Number(req.params.id), student.classId);
 
       res.json({ message: "Student restored" });
-    } catch (err) {
+    } catch (err: any) {
 
-      res.status(500).json({ error: "Restore failed" });
+      res.status(err.status || 500).json({ error: err.status ? err.message : "Restore failed" });
     }
   }
 );
@@ -525,8 +528,9 @@ router.post(
         // 🔍 FIND CLASS USING NORMALIZED VALUE
         let cls = await prisma.class.findFirst({
           where: {
-            name: normalizedClassName,
+            name: { equals: normalizedClassName, mode: "insensitive" },
           },
+          orderBy: { id: "asc" },
         });
 
         // ➕ AUTO-CREATE CLEAN CLASS NAME ONLY
@@ -579,6 +583,7 @@ router.post(
             lastName: lastName || "",
             admissionNo,
             classId: cls.id, // 🔥 THIS IS THE FIX
+            classEnrollments: { create: await firstEnrollment(cls) },
           },
         });
 

@@ -1,10 +1,10 @@
-import { openedByRollover } from "./yearEnrollment.service";
+import { openedByRollover, REPLACED_BY_REPEAT } from "./yearEnrollment.service";
 /** Historical membership is evidenced by year-scoped enrollment or original records.
  * Current placement is a compatibility fallback only for an open, active term.
  * Null-year legacy enrollment is never assigned an invented year. */
 export function historicalStudentWhere(classId: number, term: { id: number; academicYear?: string; isActive?: boolean; isLocked?: boolean; startDate?:Date; endDate?:Date }, yearOpenedByRollover=false) : any {
   return { OR: [
-    ...(term.academicYear && term.startDate && term.endDate ? [{ classEnrollments: { some: { classId, academicYear: term.academicYear, AND:[{OR:[{startedAt:null},{startedAt:{lte:term.endDate}}]},{OR:[{endedAt:null},{endedAt:{gte:term.startDate}}]}] } } }] : []),
+    ...(term.academicYear && term.startDate && term.endDate ? [{ classEnrollments: { some: { classId, academicYear: term.academicYear, AND:[{OR:[{source:null},{NOT:{source:{startsWith:REPLACED_BY_REPEAT}}}]},{OR:[{startedAt:null},{startedAt:{lte:term.endDate}}]},{OR:[{endedAt:null},{endedAt:{gte:term.startDate}}]}] } } }] : []),
     { reportCards: { some: { classId, termId: term.id } } },
     { grades: { some: { termId: term.id, term: { classId } } } },
     { scores: { some: { assignment: { termId: term.id, teacherSubject: { classId } } } } },

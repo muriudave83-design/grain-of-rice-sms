@@ -3,12 +3,12 @@ import { prisma } from "../prisma/client";
 import { authenticate } from "../middlewares/authMiddleware";
 import { requireRole } from "../middlewares/rolesMiddleware";
 import { executeRollover, placePupil, previewRollover, repeatAfterMove, rolloverOptions, saveDraft } from "../services/academicRollover.service";
+import { rolloverEnabled } from "../services/yearEnrollment.service";
 import { finishYear, prepareYear, previewFinish, previewYear, setTermOpen, termReminders } from "../services/academicYear.service";
 
 const router = Router();
 router.use(authenticate, requireRole(["ADMIN"]));
-/** Off unless deliberately switched on, so releasing this code can never run a rollover. */
-export const rolloverEnabled = () => process.env.ACADEMIC_ROLLOVER_ENABLED === "true";
+// Off unless deliberately switched on, so releasing this code can never run a rollover.
 router.use((_req, res, next) => { if (rolloverEnabled()) return next(); res.status(403).json({ message: "Academic year rollover is switched off." }); });
 
 const handle = (fn: (req: any) => Promise<unknown>) => async (req: any, res: any) => {

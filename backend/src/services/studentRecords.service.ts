@@ -4,7 +4,7 @@ import { accessError } from "./accountAccess.service";
 import { inclusiveSchoolDateRange } from "./attendance/reportAttendance.service";
 import { summarizeAttendanceDays } from "./attendance/attendanceDomain";
 import { loadAuthoritativeReportResults } from "./authoritativeReport.service";
-import { notPrepared } from "./yearEnrollment.service";
+import { notPrepared, classInYear } from "./yearEnrollment.service";
 
 /**
  * One pupil's own records, read live. Every query is keyed by the pupil's number, which the caller takes
@@ -36,7 +36,7 @@ export async function loadStudentTerms(client: any, student: PortalStudent) {
     client.grade.findMany({ where: { studentId: student.id }, select: { termId: true } }),
     client.reportCard.findMany({ where: { studentId: student.id, status: "PUBLISHED" }, select: { termId: true } }),
     loadEntries(client, student.id),
-    client.studentClassEnrollment.findMany({ where: { studentId: student.id, classId: { not: null } }, select: { classId: true, academicYear: true, startedAt: true, endedAt: true } }),
+    client.studentClassEnrollment.findMany({ where: { studentId: student.id, classId: { not: null } }, select: { id: true, classId: true, academicYear: true, status: true, startedAt: true, endedAt: true } }),
   ]);
   const recorded = new Set<number>([
     ...scores.map((score: any) => score.assignment.termId),
@@ -57,8 +57,9 @@ export async function loadStudentTerms(client: any, student: PortalStudent) {
     const own = enrollments.filter((entry: any) => entry.classId === term.classId);
     // A pupil placed in a class without an enrollment record still sees that class's open terms.
     if (!own.length) return term.classId === student.class?.id && term.isActive;
+    // In a recorded year a class with none of the pupil's records shows only if it is the class they ended up in.
     return own.some((entry: any) => entry.academicYear
-      ? entry.academicYear === term.academicYear
+      ? entry.academicYear === term.academicYear && classInYear({ classId: student.class?.id ?? null, classEnrollments: enrollments }, term.academicYear, false) === term.classId
       : (!entry.startedAt || entry.startedAt <= inclusiveSchoolDateRange(term.startDate, term.endDate).end) && (!entry.endedAt || entry.endedAt >= term.startDate));
   });
   return { terms, entries };

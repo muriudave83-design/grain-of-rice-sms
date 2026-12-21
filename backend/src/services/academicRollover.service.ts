@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { byGrade, classLevel, suggestNextClass } from "./gradeLadder.service";
-import { classInYear, currentAcademicYear, openedByRollover, termState, yearError, yearPupilSelect } from "./yearEnrollment.service";
+import { classInYear, currentAcademicYear, openedByRollover, termState, yearError, yearPupilSelect, REPLACED_BY_REPEAT } from "./yearEnrollment.service";
 
 /**
  * Moving pupils into the next year. Nothing here depends on finished marks, registers or report cards: unfinished
@@ -93,7 +93,8 @@ export async function rolloverOptions(client: any) {
     completed,
     held: completed ? await heldPupils(client, completed.destinationYear) : [],
     moved: completed ? await movedPupils(client, completed) : [],
-    graduates: await graduates(client),
+    graduates: await finishedPupils(client, "GRADUATED"),
+    leavers: await finishedPupils(client, "LEFT"),
     draft,
     finished,
   };
@@ -422,7 +423,7 @@ export async function repeatAfterMove(client: any, actorId: number, raw: any) {
       if (missing) throw rolloverError(`${missing.fromClassName} is not an active class prepared for ${op.destinationYear}`, 409);
       const at = new Date();
       for (const pupil of pupils) {
-        await tx.studentClassEnrollment.updateMany({ where: { studentId: pupil.studentId, status: "CURRENT" }, data: { status: "HISTORICAL", endedAt: at } });
+        await tx.studentClassEnrollment.updateMany({ where: { studentId: pupil.studentId, status: "CURRENT" }, data: { status: "HISTORICAL", endedAt: at, source: `${REPLACED_BY_REPEAT}:${op.id}` } });
         await tx.studentClassEnrollment.create({ data: { studentId: pupil.studentId, classId: pupil.fromClassId, classNameSnapshot: open.get(pupil.fromClassId)!, academicYear: op.destinationYear, startedAt: at, status: "CURRENT", source: `ROLLOVER_REPEAT:${op.id}` } });
         await tx.student.update({ where: { id: pupil.studentId }, data: { classId: pupil.fromClassId } });
       }
@@ -435,10 +436,10 @@ export async function repeatAfterMove(client: any, actorId: number, raw: any) {
   }
 }
 
-/** Everyone who has graduated, with the year and class they finished in. Their accounts and records stay. */
-export async function graduates(client: any) {
+/** Everyone who graduated or left, with the year and class they finished in. Their accounts and records stay. */
+export async function finishedPupils(client: any, placementStatus: "GRADUATED" | "LEFT") {
   const pupils = await client.student.findMany({
-    where: { placementStatus: "GRADUATED" },
+    where: { placementStatus },
     select: { id: true, firstName: true, lastName: true, admissionNo: true, isArchived: true, classEnrollments: { select: { classNameSnapshot: true, academicYear: true }, orderBy: { id: "desc" }, take: 1 } },
     orderBy: [{ firstName: "asc" }, { lastName: "asc" }, { id: "asc" }],
   });

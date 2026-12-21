@@ -1,6 +1,9 @@
 -- Adds two empty tables and the protection of finished years. No existing row is changed.
 -- Until an administrator finishes a year, "FinishedAcademicYear" is empty and nothing behaves differently.
 
+-- Give up after five seconds instead of making the school wait behind a busy table. A failed run changes nothing.
+SET lock_timeout = '5s';
+
 CREATE TABLE "FinishedAcademicYear" (
     "academicYear" TEXT NOT NULL,
     "finishedById" INTEGER NOT NULL,
@@ -78,3 +81,5 @@ CREATE FUNCTION keep_finished_year() RETURNS trigger LANGUAGE plpgsql AS $$ BEGI
   RAISE EXCEPTION 'FINISHED_YEAR %', OLD."academicYear";
 END $$;
 CREATE TRIGGER keep_finished_year BEFORE UPDATE OR DELETE ON "FinishedAcademicYear" FOR EACH ROW EXECUTE FUNCTION keep_finished_year();
+
+RESET lock_timeout;

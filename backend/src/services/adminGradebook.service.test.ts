@@ -76,7 +76,7 @@ test("exact IDs and evidenced historical membership are retained independently o
   assert.equal(calls.teacherSubject.where.id, 91);
   assert.deepEqual(calls.term.where, { id: 12, classId: 3 });
   assert.deepEqual(calls.assignments.where, { teacherSubjectId: 91, termId: 12 });
-  assert.deepEqual(calls.students.where.OR[0],{classEnrollments:{some:{classId:3,academicYear:"2026",AND:[{OR:[{startedAt:null},{startedAt:{lte:new Date("2026-04-01")}}]},{OR:[{endedAt:null},{endedAt:{gte:new Date("2026-01-01")}}]}]}}});
+  assert.deepEqual(calls.students.where.OR[0],{classEnrollments:{some:{classId:3,academicYear:"2026",AND:[{OR:[{source:null},{NOT:{source:{startsWith:"ROLLOVER_REPLACED"}}}]},{OR:[{startedAt:null},{startedAt:{lte:new Date("2026-04-01")}}]},{OR:[{endedAt:null},{endedAt:{gte:new Date("2026-01-01")}}]}]}}});
   assert.ok(calls.students.where.OR.some((x:any)=>x.reportCards?.some?.termId===12));
   assert.equal(calls.students.where.classId,undefined);
   assert.deepEqual(calls.assignments.select.scores.where.student,calls.students.where);

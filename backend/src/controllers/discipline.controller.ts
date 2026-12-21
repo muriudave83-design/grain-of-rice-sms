@@ -57,11 +57,12 @@ export const addDiscipline = async (req: Request, res: Response) => {
   }
   const term = await prisma.term.findFirst({
     where: { id: parsedTermId, classId: student.classId },
-    select: { id: true, academicYear: true, isLocked: true },
+    select: { id: true, academicYear: true, isLocked: true, isActive: true },
   });
   if (!term || !(await termsOfPupil(prisma, student, [term])).length) return res.status(400).json({ message: "Term does not belong to the student's class" });
 
   if (term.isLocked) return res.status(409).json({ message: "This term is closed" });
+  if (!term.isActive) return res.status(409).json({ message: "This term has not been opened yet" });
 
   const record = await prisma.discipline.create({
     data: {
@@ -92,17 +93,22 @@ export const updateDiscipline = async (req: Request, res: Response) => {
   // 🔒 LOCK CHECK
   if (await checkSystemLock(res)) return;
 
-  if (await inClosedTerm(id)) return res.status(409).json({ message: "This term is closed" });
+  try {
+    if (await inClosedTerm(id)) return res.status(409).json({ message: "This term is closed" });
 
-  const record = await prisma.discipline.update({
-    where: { id },
-    data: {
-      type,
-      notes: note || "",
-    },
-  });
+    const record = await prisma.discipline.update({
+      where: { id },
+      data: {
+        type,
+        notes: note || "",
+      },
+    });
 
-  res.json(record);
+    res.json(record);
+  } catch (error: any) {
+    if (error.code === "P2025") return res.status(404).json({ message: "Record not found" });
+    res.status(500).json({ message: "Failed to update record" });
+  }
 };
 
 // 🔥 DELETE DISCIPLINE

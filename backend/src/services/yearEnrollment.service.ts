@@ -10,6 +10,12 @@ import { inclusiveSchoolDateRange } from "./attendance/reportAttendance.service"
  */
 export const yearError = (message: string, status = 409) => Object.assign(new Error(message), { status });
 
+/** Off unless deliberately switched on. While off, nobody can run a rollover and a new year starts the way it always has. */
+export const rolloverEnabled = () => process.env.ACADEMIC_ROLLOVER_ENABLED === "true";
+
+/** Marks an enrollment that the administrator replaced because the pupil was repeating, so it no longer counts as membership of that class. */
+export const REPLACED_BY_REPEAT = "ROLLOVER_REPLACED";
+
 type EnrollmentFact = { id: number; classId: number | null; academicYear: string | null; status: string };
 export type YearPupil = { classId: number | null; placementStatus?: string; classEnrollments?: EnrollmentFact[] };
 
@@ -73,6 +79,7 @@ export const notPrepared = { NOT: { isActive: false, isLocked: false } } as cons
 
 /** Starting a later year before pupils move would put last year's pupils in its lists. */
 export async function assertYearMayOpen(client: any, academicYear: string) {
+  if (!rolloverEnabled()) return;
   const current = await currentAcademicYear(client);
   if (!current || academicYear <= current) return;
   if (await client.student.count({ where: { isArchived: false, placementStatus: "ENROLLED" } }) === 0) return;
@@ -94,7 +101,7 @@ export async function registerYear(client: any, classId: number, date: Date, ter
   const day = String(date.getFullYear());
   const current = await currentAcademicYear(client);
   if (!current || current.split("/").includes(day)) return current ?? day;
-  if (day > current) throw yearError(`Pupils are still in ${current}. Attendance for ${day} can be taken after pupils move into ${day}.`);
+  if (day > current && rolloverEnabled()) throw yearError(`Pupils are still in ${current}. Attendance for ${day} can be taken after pupils move into ${day}.`);
   return day;
 }
 

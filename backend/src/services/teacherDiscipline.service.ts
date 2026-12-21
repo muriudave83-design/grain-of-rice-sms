@@ -88,7 +88,7 @@ export async function createTeacherDisciplineRecord(
     select: { id: true, isLocked: true, isActive: true, academicYear: true },
   });
   if (!term || !(await termsOfPupil(client, student, [term])).length) return { error: "TERM_FORBIDDEN" as const };
-  if (term.isLocked) return { error: "TERM_LOCKED" as const };
+  if (term.isLocked || !term.isActive) return { error: "TERM_LOCKED" as const };
 
   const record = await client.discipline.create({
     data: {

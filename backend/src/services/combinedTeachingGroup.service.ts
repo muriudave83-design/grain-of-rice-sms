@@ -1,6 +1,6 @@
 import {termRosterWhere,historicalTeacherAllowed} from "./historicalEnrollment.service";
 import { AssessmentType, Prisma } from "@prisma/client";
-import { classInYear, openedByRollover, yearPupilSelect } from "./yearEnrollment.service";
+import { classInYear, openedByRollover, termState, yearPupilSelect } from "./yearEnrollment.service";
 import { compareAndSetScore, hasRequiredPrecondition, lockScoreWriteScope, SavePreconditionError, validateLockedScoreScope } from "./optimisticSave.service";
 
 export const COMBINED_SCORE_CONFIRMATION = "DELETE ASSIGNMENT";
@@ -150,6 +150,16 @@ export async function setTeachingGroupActive(client: any, groupId: number, activ
   }, serializable);
 }
 
+/** The period a teacher works in now: the latest one open for every class, otherwise the latest that has started. */
+function workingPeriod(group: any) {
+  const periods = group.periods.map((period: any) => {
+    const terms = group.classes.flatMap((lane: any) => lane.termMappings.filter((item: any) => item.teachingGroupPeriodId === period.id).map((item: any) => item.term));
+    const states = terms.map(termState);
+    return { period, start: Math.max(0, ...terms.map((term: any) => +new Date(term.startDate))), open: states.length > 0 && states.every((state: string) => state === "OPEN"), started: states.some((state: string) => state !== "PREPARED") };
+  }).sort((a: any, b: any) => b.start - a.start || b.period.id - a.period.id);
+  return (periods.find((item: any) => item.open) ?? periods.find((item: any) => item.started) ?? periods[0])?.period;
+}
+
 async function loadWorkspace(client: any, groupId: number, teacherId: number, requireOwner = false, historicalRead = false, historicalPeriodId?:number) {
   const group = await client.teachingGroup.findFirst({
     where: { id: groupId, isActive: true },
@@ -170,7 +180,7 @@ async function loadWorkspace(client: any, groupId: number, teacherId: number, re
   if (group.classes.length < 2) throw new CombinedTeachingGroupError(409, "Combined group has fewer than two active lanes");
   for (const lane of group.classes) {
     assertLifecycle(lane.isActive, lane.endedAt, "Teaching group lane");
-    const readTerm=historicalRead?lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===(historicalPeriodId??group.periods[0]?.id))?.term:null;
+    const readTerm=historicalRead?lane.termMappings.find((m:any)=>m.teachingGroupPeriodId===(historicalPeriodId??workingPeriod(group)?.id))?.term:null;
     const historyAllowed=readTerm?await historicalTeacherAllowed(client,teacherId,lane.classSubject.classId,readTerm.id,lane.classSubject.subjectId):false;
     const coverage = lane.members.filter((member: any) =>
       member.teacherSubject.teacherId === teacherId &&
@@ -194,7 +204,7 @@ export async function listTeacherGroups(client: any, teacherId: number) {
 
 export async function getCombinedRoster(client: any, groupId: number, teacherId: number, periodId?: number) {
   const group = await loadWorkspace(client, groupId, teacherId, false, true, periodId);
-  const period = group.periods.find((item: any) => !periodId || item.id === periodId) || group.periods[0];
+  const period = periodId ? group.periods.find((item: any) => item.id === periodId) : workingPeriod(group);
   if (!period) throw new CombinedTeachingGroupError(409, "Combined group has no configured period");
   const mappings = group.classes.map((lane: any) => lane.termMappings.find((mapping: any) => mapping.teachingGroupPeriodId === period.id));
   if (mappings.some((mapping: any) => !mapping)) throw new CombinedTeachingGroupError(409, "Every active lane needs a Term mapping");
@@ -208,7 +218,11 @@ export async function getCombinedRoster(client: any, groupId: number, teacherId:
   return {
     group: { id: group.id, name: group.name },
     period,
-    readOnly: mappings.some((mapping: any) => mapping.term.isLocked),
+    periods: group.periods
+      .filter((item: any) => item.id === period.id || group.classes.some((lane: any) => lane.termMappings.some((mapping: any) => mapping.teachingGroupPeriodId === item.id && termState(mapping.term) !== "PREPARED")))
+      .map((item: any) => ({ id: item.id, name: item.name, academicYear: item.academicYear }))
+      .sort((a: any, b: any) => b.academicYear.localeCompare(a.academicYear) || b.name.localeCompare(a.name)),
+    readOnly: mappings.some((mapping: any) => termState(mapping.term) !== "OPEN"),
     sections: group.classes.map((lane: any) => ({
       laneId: lane.id,
       class: lane.classSubject.class,

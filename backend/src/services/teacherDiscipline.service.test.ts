@@ -46,7 +46,7 @@ test("authorized teacher creates in the shared Discipline table with creator and
   let createArgs: any;
   const client = mockClient({
     student: { findFirst: async () => ({ id: 24, classId: 6, isArchived: false }) },
-    term: { findFirst: async () => ({ id: 9, isLocked: false }) },
+    term: { findFirst: async () => ({ id: 9, isLocked: false, isActive: true }) },
     discipline: { create: async (args: any) => { createArgs = args; return { id: 44, ...args.data }; } },
   });
   const result = await createTeacherDisciplineRecord(client as any, 30, { studentId: 24, termId: 9, type: " Late ", note: "", incidentAt });
