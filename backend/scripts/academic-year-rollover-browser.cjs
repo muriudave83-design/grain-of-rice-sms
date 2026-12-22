@@ -68,19 +68,32 @@ async function seed() {
   const subject = await prisma.subject.create({ data: { name: "Mathematics" } });
   const names = ["PP1", "PP2", ...Array.from({ length: 9 }, (_, index) => `Grade ${index + 1}`)];
   const first = ["Amani", "Baraka", "Chebet", "Dalila", "Ekai"];
+  const lanes = [];
   for (const [index, name] of names.entries()) {
     const room = await prisma.class.create({ data: { name } });
     await prisma.classSubject.create({ data: { classId: room.id, subjectId: subject.id } });
     const grant = await prisma.teacherSubject.create({ data: { classId: room.id, subjectId: subject.id, teacherId: teacher.id } });
     const term = await prisma.term.create({ data: { classId: room.id, name: "Term 3", academicYear: "2026", startDate: new Date("2026-08-31"), endDate: new Date("2026-12-18") } });
     const work = await prisma.assignment.create({ data: { title: "End of term exam", teacherSubjectId: grant.id, termId: term.id, maxPoints: 100 } });
+    if (name === "Grade 4" || name === "Grade 5") lanes.push({ room, grant, term });
     for (const [number, given] of first.entries()) {
       const pupil = await prisma.student.create({ data: { firstName: given, lastName: `Sample ${index + 1}`, admissionNo: `TEST/${index + 1}/${number + 1}`, classId: room.id, classEnrollments: { create: { classId: room.id, classNameSnapshot: room.name, status: "CURRENT", source: "SYNTHETIC" } } } });
       // Ekai in PP2 has no record at all this year, so that pupil must be held.
       if (!(index === 1 && number === 4)) await prisma.score.create({ data: { studentId: pupil.id, assignmentId: work.id, score: 60 + number, maxPoints: 100 } });
     }
   }
-  return { admin, password };
+  // Grades 4 and 5 learn Mathematics together, with one shared 2026 assignment.
+  const group = await prisma.teachingGroup.create({ data: { name: "Maths 4 and 5" } });
+  const period = await prisma.teachingGroupPeriod.create({ data: { teachingGroupId: group.id, name: "Term 3", academicYear: "2026" } });
+  const shared = await prisma.combinedAssignment.create({ data: { teachingGroupPeriodId: period.id, createdById: teacher.id, requestKey: "songs-2026", title: "Shared 2026 test", maxPoints: 20 } });
+  for (const lane of lanes) {
+    const classSubject = await prisma.classSubject.findFirstOrThrow({ where: { classId: lane.room.id } });
+    const groupClass = await prisma.teachingGroupClass.create({ data: { teachingGroupId: group.id, classSubjectId: classSubject.id, members: { create: { teacherSubjectId: lane.grant.id, isAssignmentOwner: true } } } });
+    await prisma.teachingGroupTerm.create({ data: { teachingGroupPeriodId: period.id, teachingGroupClassId: groupClass.id, termId: lane.term.id } });
+    const child = await prisma.assignment.create({ data: { title: "Shared 2026 test", teacherSubjectId: lane.grant.id, termId: lane.term.id, maxPoints: 20 } });
+    await prisma.combinedAssignmentChild.create({ data: { combinedAssignmentId: shared.id, teachingGroupClassId: groupClass.id, assignmentId: child.id } });
+  }
+  return { admin, teacher, password, group };
 }
 
 async function main() {
@@ -168,9 +181,11 @@ async function main() {
   passed.push("54 pupils changed once: 49 have a 2027 class and 5 graduated");
 
   const held = await run(`document.querySelector('[aria-label^="Reason for "]').getAttribute("aria-label")`);
-  await fill(`[aria-label="${held}"]`, "Confirmed with the parent"); await sleep(200);
-  await click("Save"); await shows("is placed."); await shows("No pupil is waiting for a 2027 class");
-  passed.push("The held pupil is placed later with a reason");
+  await fill(`[aria-label="${held.replace("Reason", "Decision")}"]`, "LEAVE"); await sleep(200);
+  await fill(`[aria-label="${held}"]`, "Parent said the pupil left"); await sleep(200);
+  await click("Save"); await shows("is placed."); await shows("No pupil is waiting for a 2027 class"); await shows("1 leaver");
+  assert.equal(await prisma.student.count({ where: { placementStatus: "LEFT" } }), 1);
+  passed.push("The held pupil is decided later with a reason, here as leaving the school");
   await repeatPick("Change a pupil to repeating", "Grade 3", ["Chebet"], "Decided in January");
   await click("Change to repeating (1)"); await shows("1 pupil changed to repeating in 2027."); await shows("Repeating: 2");
   assert.equal(await prisma.studentClassEnrollment.count({ where: { source: { startsWith: "ROLLOVER_REPEAT" }, status: "CURRENT", classNameSnapshot: "Grade 3" } }), 1);
@@ -182,6 +197,14 @@ async function main() {
   await both("4b-graduates");
   await click("Save the correction"); await shows("is back in Grade 9 for 2027."); await shows("4 graduates");
   passed.push("Graduates are listed, and a wrong graduation is corrected on the screen");
+  await click("Did not leave"); await sleep(200);
+  const back = await run(`document.querySelector('[aria-label^="Reason for correcting"]').getAttribute("aria-label")`);
+  await fill(`[aria-label="${back}"]`, "Came back after the holiday"); await sleep(200);
+  await both("4c-leavers");
+  await click("Save the correction"); await shows("is back in PP2 for 2027.");
+  await until('!document.body.innerText.includes("Pupils who left")', "the leavers list gone once empty");
+  assert.equal(await prisma.student.count({ where: { placementStatus: "LEFT" } }), 0);
+  passed.push("A pupil marked as leaving by mistake is listed and put back on the screen");
   await typed("OPEN TERM 1 2027", "Open"); await shows("Term 1 2027 is open for 11 classes");
   assert.equal(await prisma.term.count({ where: { academicYear: "2026", isActive: true, isLocked: false } }), 11);
   await both("5-opened");
@@ -199,6 +222,18 @@ async function main() {
   await open("/dashboard/admin/terms"); await shows("Finished, view only");
   await shot("7-terms");
   passed.push("Term Management shows 2026 as finished, without edit, unlock or delete buttons");
+
+  await send("Network.clearBrowserCookies"); await run("localStorage.clear(); sessionStorage.clear()");
+  await login(data.teacher.email, data.password); await until('location.pathname !== "/login"', "teacher signed in");
+  await open(`/teacher/combined-gradebook/${data.group.id}`); await shows("Term 1 / 2027");
+  assert.equal(await run('document.querySelector("[aria-label=Term]").selectedOptions[0].textContent'), "Term 1 2027");
+  assert.equal(await run('[...document.querySelector("[aria-label=Term]").options].map((item) => item.textContent).join()'), "Term 1 2027,Term 3 2026");
+  assert.ok(!(await run('document.body.innerText.includes("Shared 2026 test")')));
+  await both("8-combined-2027");
+  await fill("[aria-label=Term]", await run('[...document.querySelector("[aria-label=Term]").options][1].value'));
+  await shows("Term 3 / 2026"); await shows("Shared 2026 test"); await shows("read-only");
+  await both("9-combined-2026");
+  passed.push("A combined class opens on Term 1 2027, and Term 3 2026 can be chosen and is read-only");
 }
 
 main().then(() => null, (error) => error).then(async (error) => {
