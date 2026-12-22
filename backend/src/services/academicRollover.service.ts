@@ -113,7 +113,10 @@ async function inspect(tx: any, plan: RolloverPlan) {
   const opened = await openedByRollover(tx, plan.sourceYear);
   const errors: string[] = [];
   if (finished) errors.push(`Pupils have already moved from ${plan.sourceYear} to ${plan.destinationYear}. Place any held pupils one at a time.`);
-  else if (current !== plan.sourceYear) errors.push(`The school is working in ${current ?? "no year yet"}, not ${plan.sourceYear}`);
+  // Straight after one move, a second one would carry everyone up twice.
+  const unopened = await tx.term.findFirst({ where: { academicYear: plan.sourceYear, isActive: false, isLocked: false, class: { isArchived: false } }, orderBy: { startDate: "asc" }, select: { name: true } });
+  if (unopened) errors.push(`${unopened.name} ${plan.sourceYear} has not been opened yet, so it is too early to move pupils out of ${plan.sourceYear}`);
+  if (!finished && current !== plan.sourceYear) errors.push(`The school is working in ${current ?? "no year yet"}, not ${plan.sourceYear}`);
 
   const className = new Map<number, string>(classes.map((entry: any) => [entry.id, entry.name]));
   const choices = new Map(plan.classes.map((entry) => [entry.sourceClassId, entry]));

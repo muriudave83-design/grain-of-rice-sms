@@ -4,10 +4,17 @@ import { deleteTermData, getTermDeletePreview } from "../services/termDeletion.s
 import { getStartNewTermPreview, startNewTermForActiveClasses } from "../services/startNewTerm.service";
 import { assertYearMayOpen, notPrepared, termState } from "../services/yearEnrollment.service";
 
+/** A prepared term is opened, not started again. Without this the button would answer that it created nothing. */
+async function assertNotPrepared(academicYear: string, name: string) {
+  const term = await prisma.term.findFirst({ where: { academicYear, name, isActive: false, isLocked: false, class: { isArchived: false } }, select: { id: true } });
+  if (term) throw { status: 409, message: `${name} ${academicYear} is already prepared. Open it from Academic Year Rollover.` };
+}
+
 export async function previewStartNewTerm(req: Request, res: Response) {
   try {
     const preview = await getStartNewTermPreview(prisma, req.body);
     await assertYearMayOpen(prisma, preview.proposal.academicYear);
+    await assertNotPrepared(preview.proposal.academicYear, preview.proposal.name);
     return res.json(preview);
   } catch (error: any) {
     return res.status(error?.status ?? 500).json({
@@ -20,6 +27,7 @@ export async function previewStartNewTerm(req: Request, res: Response) {
 export async function startNewTerm(req: Request, res: Response) {
   try {
     await assertYearMayOpen(prisma, String(req.body?.academicYear ?? "").trim());
+    await assertNotPrepared(String(req.body?.academicYear ?? "").trim(), String(req.body?.name ?? "").trim());
     const result = await startNewTermForActiveClasses(prisma, req.body, req.body?.confirmation);
     return res.status(201).json({
       message: `${result.totalCreated} class-specific Terms created successfully`,

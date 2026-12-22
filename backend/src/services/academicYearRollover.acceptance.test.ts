@@ -399,6 +399,18 @@ test("F5. Term 1 2027 opens after the move, without closing 2026", async () => {
   is(await open(), 409, /no prepared term/);
 });
 
+test("F5b. nobody can be moved twice in a row, and a prepared term is opened rather than started again", async () => {
+  // Term 2 2027 is prepared but not opened, so 2027 is plainly not over.
+  const early = await makePreview({ ...plan, sourceYear: "2027", destinationYear: "2028", decisions: [] });
+  assert.match(early.preview.errors.join(), /Term 2 2027 has not been opened yet, so it is too early to move pupils out of 2027/);
+  const before = await db.studentClassEnrollment.count();
+  is(await post(`${root}/${early.id}/execute`, confirmOf(early)), 409, /too early/);
+  assert.equal(await db.studentClassEnrollment.count(), before);
+  const term2 = { name: "Term 2", academicYear: "2027", startDate: "2027-04-26", endDate: "2027-07-30" };
+  is(await post("/api/terms/start-new-term/preview", term2), 409, /already prepared. Open it from Academic Year Rollover/);
+  is(await post("/api/terms/start-new-term", { ...term2, confirmation: "START TERM 2" }), 409, /already prepared/);
+});
+
 test("F6. 2027 work uses only 2027 enrollments", async () => {
   const five = await gradebook("g5", term27.g5);
   assert.ok(has(five, pupil.Ana) && has(five, pupil.Ben) && !has(five, pupil.Fay) && !has(five, pupil.Kip));
@@ -574,6 +586,10 @@ test("H4. a year is finished only when nobody is held and its terms are closed, 
   const seen = await check();
   assert.deepEqual(seen.blockers, []);
   assert.ok(seen.counts.unsubmittedRegisters > 0 && seen.reminders.length > 0);
+  // A register outside every term is frozen with the year, so the warning counts it. 22:00 UTC on 31 December is already 2027 in Kenya.
+  const loose = await Promise.all(["2026-06-01T06:00:00Z", "2026-12-31T22:00:00Z"].map((date) => db.attendanceSession.create({ data: { classId: room.g4.id, teacherId: teacher.id, date: new Date(date), status: "DRAFT" } })));
+  assert.equal((await check()).counts.unsubmittedRegisters, seen.counts.unsubmittedRegisters + 1);
+  await db.attendanceSession.deleteMany({ where: { id: { in: loose.map((entry) => entry.id) } } });
   is(await finish({ confirmation: "finish 2026", acknowledged: seen.counts }), 400, /Type FINISH 2026/);
   is(await finish({ acknowledged: { unsubmittedRegisters: 0, unpublishedCards: 0 } }), 409, /changed since you checked/);
   assert.equal(await db.finishedAcademicYear.count(), 0);
@@ -683,6 +699,7 @@ test("H7. work in 2027 carries on: marks, registers, a transfer, a late repeater
 test("H8. the next year works the same way: 2027 to 2028, with 2026 still untouched", async () => {
   const before = await history();
   ok(await post(`${root}/year/prepare`, { academicYear: "2028", terms: [{ name: "Term 1", startDate: "2028-01-04", endDate: "2028-04-01" }], confirmation: "PREPARE 2028" }));
+  ok(await post(`${root}/term/open`, { academicYear: "2027", name: "Term 2", confirmation: "OPEN TERM 2 2027" }));
   const op = await makePreview({ ...plan, sourceYear: "2027", destinationYear: "2028", decisions: [] });
   assert.deepEqual(op.preview.errors, []);
   assert.equal(ok(await post(`${root}/${op.id}/execute`, confirmOf(op))).status, "COMPLETED");

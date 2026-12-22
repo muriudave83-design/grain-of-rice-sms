@@ -151,6 +151,8 @@ export async function setTermOpen(client: any, actorId: number, raw: any, open: 
 
 const FINISH_LOCK = 62112028; // the same number as in the database's refuse_finished_year()
 
+const kenyaYear = (year: string) => ({ gte: new Date(`${Number(year) - 1}-12-31T21:00:00.000Z`), lt: new Date(`${year}-12-31T21:00:00.000Z`) });
+
 async function inspectFinish(client: any, academicYear: string) {
   const terms = await client.term.findMany({ where: { academicYear }, select: { id: true, name: true, isActive: true, isLocked: true, class: { select: { isArchived: true } } } });
   if (!terms.length) throw yearError("This year has no terms", 404);
@@ -167,7 +169,8 @@ async function inspectFinish(client: any, academicYear: string) {
   }
   const termId = { in: terms.map((term: any) => term.id) };
   const counts = {
-    unsubmittedRegisters: await client.attendanceSession.count({ where: { termId, status: "DRAFT" } }),
+    // Registers outside every term are frozen too, by their date in Kenya, exactly as the database decides it.
+    unsubmittedRegisters: await client.attendanceSession.count({ where: { status: "DRAFT", OR: [{ termId }, { termId: null, date: kenyaYear(academicYear) }] } }),
     unpublishedCards: await client.reportCard.count({ where: { termId, status: { not: "PUBLISHED" } } }),
   };
   const reminders: string[] = [];
