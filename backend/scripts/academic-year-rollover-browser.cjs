@@ -13,7 +13,7 @@ require("ts-node/register/transpile-only");
 const { prisma } = require("../src/prisma/client"), { app } = require("../src/server"), { hashPassword } = require("../src/utils/password");
 
 const SITE = "http://localhost:5173";
-const SIZES = { phone: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, computer: { width: 1366, height: 800, deviceScaleFactor: 1, mobile: false } };
+const SIZES = { phone: { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, computer: { width: 1366, height: 800, deviceScaleFactor: 2, mobile: false } };
 const pending = new Map(), problems = [], passed = [], pages = [], wide = [];
 let sequence = 0, ws, chrome, api, site, where = "start", size = "phone";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -35,9 +35,17 @@ const text = () => run("document.body.innerText");
 const shows = (words) => until(`document.body.innerText.includes(${JSON.stringify(words)})`, `"${words}" on screen`);
 const setSize = async (name) => { size = name; await send("Emulation.setDeviceMetricsOverride", SIZES[name]); };
 async function shot(name, full = true) {
+  await run("scrollTo(0, 0)"); await sleep(100);
   const height = full ? Math.min(await run("Math.max(document.documentElement.scrollHeight, innerHeight)"), 4000) : SIZES[size].height;
   const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: SIZES[size].width, height, scale: 1 } });
   fs.writeFileSync(path.join(shots, `${name}-${size}.png`), Buffer.from(data, "base64"));
+}
+/** A picture of the page from one part to the end of another. */
+async function picture(name, from, to) {
+  await run("scrollTo(0, 0)"); await sleep(100);
+  const [top, bottom] = await run(`[document.querySelector(${JSON.stringify(from)}).getBoundingClientRect().top, document.querySelector(${JSON.stringify(to)}).getBoundingClientRect().bottom]`);
+  const { data } = await send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: Math.max(0, top - 16), width: SIZES[size].width, height: bottom - top + 32, scale: 1 } });
+  fs.writeFileSync(path.join(shots, `picture-${name}-${size}.png`), Buffer.from(data, "base64"));
 }
 async function open(address) {
   where = address;
@@ -153,6 +161,9 @@ async function main() {
   await shows("The school is working in 2026");
   assert.ok(!(await text()).includes("2. Choose where pupils go"), "Choosing classes waits until the year is prepared");
   for (const [name, from, to] of [["Term 1", "2027-01-05", "2027-04-02"], ["Term 2", "2027-04-26", "2027-07-30"]]) { await fill(`[aria-label="${name} starts"]`, from); await fill(`[aria-label="${name} ends"]`, to); }
+  await fill('[aria-label="Term 1 ends"]', "2027-02-04"); await shows("only 30 days long. Check that the day and the month are not swapped");
+  await fill('[aria-label="Term 1 ends"]', "2027-04-02"); await shows("Tuesday 5 January 2027"); await until('!document.body.innerText.includes("are not swapped")', "the date warning gone");
+  passed.push("Dates that look swapped are pointed out, and every date is shown with the month as a word");
   await click("Check these dates"); await shows("22 class terms will be made");
   await both("1-prepare");
   await typed("PREPARE 2027", "Prepare"); await shows("2027 is prepared: 22 class terms made"); await shows("Nothing is open yet");
@@ -162,20 +173,36 @@ async function main() {
   const chosen = await run(`document.querySelector('[aria-label="Next class for Grade 4"]').selectedOptions[0].textContent`);
   assert.equal(chosen, "Grade 5");
   assert.equal(await run(`document.querySelector('[aria-label="Next step for Grade 9"]').value`), "GRADUATE");
+  const nextFor = (name) => run(`[...document.querySelector('[aria-label="Next class for Grade 4"]').options].find((item) => item.textContent === ${JSON.stringify(name)}).value`);
+  await fill('[aria-label="Next class for Grade 4"]', await nextFor("Grade 6")); await shows("Grade 4 goes to Grade 6. The usual next class is Grade 5."); await shows("Grade 4 and Grade 5 both go to Grade 6.");
+  await shot("2a-unusual");
+  await fill('[aria-label="Next class for Grade 4"]', await nextFor("Grade 5")); await until('!document.body.innerText.includes("Unusual choices")', "the unusual choice gone");
+  passed.push("A class sent to an unusual grade is pointed out before the preview");
   await repeatPick("Pupils who repeat", "Grade 5", ["Amani", "Baraka"], "Agreed with the parents");
-  await both("2-choose");
+  await both("2-choose"); await setSize("computer"); await sleep(250); await picture("choose", "#root", "#choose");
   await click("Mark as repeating (2)"); await shows("Repeating: 2"); await shows("Your choices are saved");
   await open("/dashboard/admin/academic-rollover"); await shows("were kept (saved by Sample Admin)"); await shows("Repeating: 2");
   passed.push("Two repeaters ticked with one reason, and still there after the page was closed and opened again");
   await click("Remove"); await shows("Repeating: 1"); await shows("Your choices are saved");
   await click("Show the preview"); await shows("3. Check the preview"); await shows("55 pupils: 54 will change. Held: 1."); await shows("Held for a decision: 1"); await shows("still at the school");
-  await both("3-preview");
+  await click("Show names", 'document.querySelector("#preview")'); await fill('#preview input[type=search]', "ekai sample 2"); await shows("Held for a decision: 1");
+  const lists = await run('(()=>{const b=[...document.querySelectorAll("#preview button")].find((item)=>item.textContent.includes("Print the lists"));b.click();return document.querySelector("iframe[title=\'Class lists to print\']").contentDocument.documentElement.outerHTML;})()');
+  fs.writeFileSync(path.join(shots, "lists.html"), `<!doctype html>${lists}`);
+  for (const words of ["Class lists for 2027, to be checked", "Grade 6 in 2027: 4", "Grade 5 in 2027: 6", "Graduating: 5", "<td>Baraka Sample 7</td><td>Grade 5</td><td>Repeating</td>", "Held for a decision: 1", "Keep this list private"]) assert.ok(lists.includes(words), `The printed list shows "${words}"`);
+  passed.push("The class lists can be printed and checked before the move");
+  await both("3-preview"); await picture("preview", "#preview", "#preview"); await setSize("phone"); await sleep(250); await picture("preview", "#preview", "#preview"); await setSize("computer");
   passed.push("Preview shows 55 pupils, 54 changing, 5 graduating, 1 repeating and 1 held with the reason");
   assert.equal(await prisma.studentClassEnrollment.count(), 55, "The preview moved nobody");
-  await run('document.querySelector("input[type=checkbox]").click()');
+  await fill("#preview input:not([type])", "ROLLOVER 2026 TO 2027"); await sleep(150);
+  const moveOff = () => run('[...document.querySelectorAll("#preview button")].find((item) => item.textContent === "Move pupils").disabled');
+  assert.equal(await moveOff(), true, "Both ticks are needed");
+  await run('document.querySelectorAll("#preview input[type=checkbox]")[0].click()'); await sleep(150);
+  assert.equal(await moveOff(), true, "The backup tick is needed");
+  await fill("#preview input:not([type])", ""); await run('document.querySelectorAll("#preview input[type=checkbox]")[1].click()');
+  passed.push("Pupils cannot be moved until the names and the backup are both confirmed");
   await typed("ROLLOVER 2026 TO 2027", "Move pupils"); await shows("Done. 54 pupils changed. Held: 1.");
   await shows("Held pupils: 1");
-  await both("4-after");
+  await both("4-after"); await setSize("computer"); await sleep(250); await picture("after", "#root", "#terms");
   assert.equal(await prisma.studentClassEnrollment.count({ where: { academicYear: "2027" } }), 49);
   assert.equal(await prisma.student.count({ where: { placementStatus: "GRADUATED" } }), 5);
   passed.push("54 pupils changed once: 49 have a 2027 class and 5 graduated");
@@ -186,18 +213,18 @@ async function main() {
   await click("Save"); await shows("is placed."); await shows("No pupil is waiting for a 2027 class"); await shows("1 leaver");
   assert.equal(await prisma.student.count({ where: { placementStatus: "LEFT" } }), 1);
   passed.push("The held pupil is decided later with a reason, here as leaving the school");
-  await repeatPick("Change a pupil to repeating", "Grade 3", ["Chebet"], "Decided in January");
+  await click("Change a pupil to repeating"); await repeatPick("Change a pupil to repeating", "Grade 3", ["Chebet"], "Decided in January");
   await click("Change to repeating (1)"); await shows("1 pupil changed to repeating in 2027."); await shows("Repeating: 2");
   assert.equal(await prisma.studentClassEnrollment.count({ where: { source: { startsWith: "ROLLOVER_REPEAT" }, status: "CURRENT", classNameSnapshot: "Grade 3" } }), 1);
   passed.push("A repeater found after the move is put back in Grade 3");
-  await shows("5 graduates");
+  await shows("5 graduates"); await click("Graduates");
   await click("Did not graduate"); await sleep(200);
   const reason = await run(`document.querySelector('[aria-label^="Reason for correcting"]').getAttribute("aria-label")`);
   await fill(`[aria-label="${reason}"]`, "Marked by mistake"); await sleep(200);
   await both("4b-graduates");
   await click("Save the correction"); await shows("is back in Grade 9 for 2027."); await shows("4 graduates");
   passed.push("Graduates are listed, and a wrong graduation is corrected on the screen");
-  await click("Did not leave"); await sleep(200);
+  await click("Pupils who left"); await click("Did not leave"); await sleep(200);
   const back = await run(`document.querySelector('[aria-label^="Reason for correcting"]').getAttribute("aria-label")`);
   await fill(`[aria-label="${back}"]`, "Came back after the holiday"); await sleep(200);
   await both("4c-leavers");
@@ -209,9 +236,16 @@ async function main() {
   assert.equal(await prisma.term.count({ where: { academicYear: "2026", isActive: true, isLocked: false } }), 11);
   await both("5-opened");
   passed.push("Term 1 2027 opened while all 2026 terms stayed open");
+  await shows("No dates yet: Term 3"); await click("Term dates of 2027");
+  assert.equal(await run(`document.querySelector('[aria-label="Term 1 2027 starts"]').matches(":disabled")`), true, "An opened term keeps its dates");
+  await fill('[aria-label="Term 3 2027 starts"]', "2027-08-23"); await fill('[aria-label="Term 3 2027 ends"]', "2027-10-29");
+  await click("Check these dates"); await shows("11 class terms will be made, 0 will have new dates and 22 stay as they are."); await both("5b-later-term");
+  await typed("PREPARE 2027", "Add these dates"); await shows("All three terms have dates");
+  assert.equal(await prisma.term.count({ where: { academicYear: "2027", name: "Term 3", isActive: false, isLocked: false } }), 11);
+  passed.push("Term 3 2027, left out before the move, is added afterwards without opening it");
   await click("Close this term"); await shows("assignments are still open for marks");
   passed.push("Closing a term first lists what is unfinished");
-  await click("Check 2026"); await shows("Close Term 3 2026 first."); await click("Close", '[...document.querySelectorAll("section")].find((item) => item.textContent.startsWith("Finish a past year"))');
+  await click("Finish a past year"); await click("Check 2026"); await shows("Close Term 3 2026 first."); await click("Close", '[...document.querySelectorAll("section")].find((item) => item.textContent.startsWith("Finish a past year"))');
   await typed("CLOSE TERM 3 2026", "Close"); await shows("Term 3 2026 is closed for 11 classes");
   await click("Check 2026"); await typed("FINISH 2026", "Finish"); await shows("2026 is finished. Its records can be viewed but not changed or deleted."); await shows("view only");
   await both("6-finished");
