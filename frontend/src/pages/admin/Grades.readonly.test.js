@@ -15,12 +15,12 @@ test("administrator gradebook keeps marks read-only while exposing only explicit
   assert.doesNotMatch(source, /type=["']number["']/);
 });
 
-test("administrator gradebook identifies exact records and labels historical assignments", () => {
-  assert.match(source, /TeacherSubject #\{gradebook\.teacherSubject\.id\}/);
+test("administrator gradebook identifies exact records and labels work by past teachers", () => {
+  assert.match(source, /Teacher record #\{gradebook\.teacherSubject\.id\}/);
   assert.match(source, /Assignment #\{assignment\.id\}/);
-  assert.match(source, /Historical assignment/);
-  assert.match(source, /No legacy assignments exist/);
-  assert.match(source, /assignments do not have any scores yet/);
+  assert.match(source, /Past teacher/);
+  assert.match(source, /This teacher has set no assignments/);
+  assert.match(source, /assignments do not have any marks yet/);
 });
 
 test("superseded class and gradebook requests cannot overwrite the current selection", () => {

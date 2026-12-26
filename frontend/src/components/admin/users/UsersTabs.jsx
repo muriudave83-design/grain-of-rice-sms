@@ -1,9 +1,9 @@
 import React from "react";
 
 const tabs = [
-  { key: "admins", label: "Admins" }, // ✅ Added
+  { key: "admins", label: "Administrators" },
   { key: "teachers", label: "Teachers" },
-  { key: "students", label: "Students" },
+  { key: "students", label: "Pupils" },
   { key: "parents", label: "Parents" },
 ];
 
@@ -13,7 +13,7 @@ export default function UsersTabs({
   counts = {},
 }) {
   return (
-    <div className="flex gap-4 border-b border-gray-700 mb-6">
+    <div className="mb-6 flex flex-wrap gap-x-1 border-b border-slate-200">
       {tabs.map((tab) => {
         const isActive = activeTab === tab.key;
         const count = counts[tab.key] || 0;
@@ -23,17 +23,17 @@ export default function UsersTabs({
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
             className={`
-              relative px-4 py-2 font-medium transition
+              relative -mb-px border-b-2 px-3 py-2 text-sm font-medium transition
               ${
                 isActive
-                  ? "text-yellow-400 border-b-2 border-yellow-400"
-                  : "text-gray-400 hover:text-white"
+                  ? "border-blue-600 text-blue-700"
+                  : "border-transparent text-slate-600 hover:text-slate-900"
               }
             `}
           >
             {tab.label}
 
-            <span className="ml-2 text-xs bg-gray-800 px-2 py-0.5 rounded-full">
+            <span className="ml-2 rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-700">
               {count}
             </span>
           </button>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
 import { schoolIsLocked } from "../../utils/schoolLock";
+import { fullName } from "../../utils/adminDisplay";
 import StudentSearchSelect from "../../components/StudentSearchSelect";
 import { formatDisciplineDate, formatDisciplineTime } from "../../utils/disciplineDateTime";
 
@@ -62,7 +63,7 @@ export default function Discipline() {
     }
 
     if (!addStudentId || !addTermId || !type.trim()) {
-      return alert("Student, Term, and type required");
+      return alert("Choose a pupil and a term, and say what happened.");
     }
 
     try {
@@ -92,51 +93,35 @@ export default function Discipline() {
   });
 
   return (
-    <div className="p-6 space-y-6">
-      <h1 className="text-xl font-bold">Discipline</h1>
-
-      {/* FILTERS */}
-      <div className="flex flex-wrap gap-3">
+    <div className="space-y-6">
+      <h1 className="text-xl font-semibold">Discipline</h1>
+      {/* ADD FORM */}
+      <form onSubmit={handleAdd} className="space-y-3 rounded border bg-white p-4">
+        <h2 className="font-semibold">Add a record</h2>
+        <div className="grid items-end gap-3 sm:flex sm:flex-wrap">
+        <div>
+        <label htmlFor="discipline-pupil" className="field-label mb-1">Pupil</label>
         <StudentSearchSelect
-          students={students}
-          value={filterStudentId}
-          onChange={setFilterStudentId}
-          placeholder="Filter student by name or number"
-        />
-
-        <select
-          value={filterTermId}
-          onChange={(e) => setFilterTermId(e.target.value)}
-          className="border p-2 rounded"
-        >
-          <option value="">All Terms</option>
-          {terms.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name} — {t.class?.name || `Class ${t.classId}`}
-            </option>
-          ))}
-        </select>
-      </div>
-            {/* ADD FORM */}
-      <form onSubmit={handleAdd} className="flex flex-wrap gap-3">
-        <StudentSearchSelect
+          inputId="discipline-pupil"
           students={students}
           value={addStudentId}
           onChange={(value) => {
             setAddStudentId(value);
             setAddTermId("");
           }}
-          placeholder="Select student by name or number"
+          placeholder="Search by name or number"
           disabled={isLocked}
         />
+        </div>
 
+        <label className="field-label">Term
         <select
           value={addTermId}
           onChange={(e) => setAddTermId(e.target.value)}
-          className="border p-2 rounded"
+          className="field sm:w-40"
           disabled={isLocked}
         >
-          <option value="">Select Term</option>
+          <option value="">Choose a term</option>
           {terms.filter((t) => {
             const student = students.find((item) => String(item.id) === String(addStudentId));
             return student && !t.isLocked && Number(t.classId) === Number(student.classId);
@@ -146,50 +131,84 @@ export default function Discipline() {
             </option>
           ))}
         </select>
+        </label>
 
+        <label className="field-label">What happened
         <input
           type="text"
-          placeholder="Type (e.g. Late, Fighting)"
+          placeholder="Such as Late or Fighting"
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="border p-2 rounded"
+          className="field sm:w-56"
           disabled={isLocked}
         />
+        </label>
 
+        <label className="field-label">Note (optional)
         <input
           type="text"
-          placeholder="Note"
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          className="border p-2 rounded"
+          className="field sm:w-64"
           disabled={isLocked}
         />
+        </label>
 
         {isLocked ? (
           <span className="text-gray-400 px-4 py-2">Locked</span>
         ) : (
-          <button className="bg-red-600 text-white px-4 py-2 rounded">
+          <button className="btn btn-main py-2">
             Add
           </button>
         )}
+        </div>
       </form>
+
+      {/* FILTERS */}
+      <div className="grid items-end gap-3 sm:flex sm:flex-wrap">
+        <div>
+        <label htmlFor="discipline-filter" className="field-label mb-1">Show records for</label>
+        <StudentSearchSelect
+          inputId="discipline-filter"
+          students={students}
+          value={filterStudentId}
+          onChange={setFilterStudentId}
+          placeholder="All pupils"
+        />
+        </div>
+
+        <label className="field-label">Term
+        <select
+          value={filterTermId}
+          onChange={(e) => setFilterTermId(e.target.value)}
+          className="field sm:w-64"
+        >
+          <option value="">All terms</option>
+          {terms.map((t) => (
+            <option key={t.id} value={t.id}>
+              {t.name} — {t.class?.name || `Class ${t.classId}`}
+            </option>
+          ))}
+        </select>
+        </label>
+      </div>
 
       {/* EMPTY STATE */}
       {filtered.length === 0 ? (
         <p className="text-gray-500">No discipline records found</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="border w-full rounded">
+          <table className="stack-table w-full rounded border bg-white text-sm">
             <thead className="bg-gray-100">
               <tr>
                 <th className="p-2 text-left">Date</th>
                 <th className="p-2 text-left">Time</th>
-                <th className="p-2 text-left">Student</th>
+                <th className="p-2 text-left">Pupil</th>
                 <th className="p-2 text-left">Class</th>
-                <th className="p-2 text-left">Type</th>
+                <th className="p-2 text-left">What happened</th>
                 <th className="p-2 text-left">Note</th>
                 <th className="p-2 text-left">Term</th>
-                <th className="p-2 text-left">Recorded By</th>
+                <th className="p-2 text-left">Recorded by</th>
                 <th className="p-2 text-left">Actions</th>
               </tr>
             </thead>
@@ -200,22 +219,23 @@ export default function Discipline() {
                 const rowLocked = isLocked || Boolean(r.term?.isLocked);
                 return (
                 <tr key={r.id} className="border-t">
-                  <td className="p-2">
+                  <td data-label="Date" className="p-2">
                     {formatDisciplineDate(r.date)}
                   </td>
-                  <td className="p-2">{formatDisciplineTime(r.date)}</td>
+                  <td data-label="Time" className="p-2">{formatDisciplineTime(r.date)}</td>
 
-                  <td className="p-2">
-                    {r.student?.firstName} ({r.student?.admissionNo})
+                  <td data-label="Pupil" className="p-2 font-semibold">
+                    {fullName(r.student)} ({r.student?.admissionNo})
                   </td>
-                  <td className="p-2">{r.student?.class?.name || "-"}</td>
+                  <td data-label="Class" className="p-2">{r.student?.class?.name || "-"}</td>
                                     {/* EDIT TYPE */}
-                  <td className="p-2">
+                  <td data-label="What happened" className="p-2">
                     {editingId === r.id ? (
                       <input
+                        aria-label="What happened"
                         value={editType}
                         onChange={(e) => setEditType(e.target.value)}
-                        className="border p-1 mr-2 rounded"
+                        className="w-full rounded border p-1"
                         disabled={rowLocked}
                       />
                     ) : (
@@ -224,12 +244,13 @@ export default function Discipline() {
                   </td>
 
                   {/* EDIT NOTE */}
-                  <td className="p-2">
+                  <td data-label="Note" className="p-2">
                     {editingId === r.id ? (
                       <input
+                        aria-label="Note"
                         value={editNote}
                         onChange={(e) => setEditNote(e.target.value)}
-                        className="border p-1 rounded"
+                        className="w-full rounded border p-1"
                         disabled={rowLocked}
                       />
                     ) : (
@@ -237,12 +258,13 @@ export default function Discipline() {
                     )}
                   </td>
 
-                  <td className="p-2">{r.term?.name || "-"}</td>
-                  <td className="p-2">
+                  <td data-label="Term" className="p-2">{r.term?.name || "-"}</td>
+                  <td data-label="Recorded by" className="p-2">
                     {r.recordedBy ? `${r.recordedBy.name} — ${r.recordedBy.role === "TEACHER" ? "Teacher" : "Administrator"}` : "Not recorded"}
                   </td>
 
-                  <td className="p-2 flex gap-2 flex-wrap">
+                  <td className="stack-actions p-2">
+                    <div className="flex flex-wrap gap-2">
                     {/* EDIT */}
                     {rowLocked ? (
                       <span className="text-gray-400">Locked</span>
@@ -253,7 +275,7 @@ export default function Discipline() {
                           setEditType(r.type);
                           setEditNote(r.notes || "");
                         }}
-                        className="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded"
+                        className="btn btn-plain"
                       >
                         Edit
                       </button>
@@ -279,16 +301,14 @@ export default function Discipline() {
                             alert("Update failed");
                           }
                         }}
-                        className="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded"
+                        className="btn btn-main"
                       >
                         Save
                       </button>
                     )}
 
                     {/* DELETE */}
-                    {rowLocked ? (
-                      <span className="text-gray-400">Locked</span>
-                    ) : (
+                    {!rowLocked && (
                       <button
                         onClick={async () => {
                           if (!confirm("Delete record?")) return;
@@ -302,11 +322,12 @@ export default function Discipline() {
                             alert("Delete failed");
                           }
                         }}
-                        className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded"
+                        className="btn btn-danger"
                       >
                         Delete
                       </button>
                     )}
+                  </div>
                   </td>
                 </tr>
                 );

@@ -65,38 +65,41 @@ export default function AdminClassSubjects() {
   const assignedIds = assignments.map((a) => a.subjectId);
 
   return (
-    <div className="p-4">
-      <h2 className="text-xl font-bold mb-4">
-        Assign Subjects to Classes
-      </h2>
+    <div>
+      <h1 className="mb-1 text-xl font-semibold">
+        Class Subject Assignment
+      </h1>
+      <p className="mb-4 text-sm text-slate-600">Choose which subjects each class takes.</p>
 
+      <label className="field-label mb-4 max-w-md">Class
       <select
-        className="border p-2 mb-4 w-full"
+        className="field"
         value={selectedClass}
         onChange={(e) => setSelectedClass(e.target.value)}
       >
-        <option value="">-- Select Class --</option>
+        <option value="">Choose a class</option>
         {classes.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
           </option>
         ))}
       </select>
+      </label>
 
       {selectedClass && (
         <>
-          <h3 className="font-semibold mb-2">
-            Available Subjects
-          </h3>
+          <h2 className="mb-2 font-semibold">
+            Subjects
+          </h2>
 
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {subjects.map((s) => {
               const isAssigned = assignedIds.includes(s.id);
 
               return (
                 <div
                   key={s.id}
-                  className="border p-2 flex justify-between items-center rounded"
+                  className="flex items-center justify-between gap-2 rounded border bg-white p-2"
                 >
                   <span>
                     {s.name} {s.code ? `(${s.code})` : ""}
@@ -104,14 +107,14 @@ export default function AdminClassSubjects() {
 
                   {!isAssigned ? (
                     <button
-                      className="bg-green-600 text-white px-2 py-1 rounded"
+                      className="btn btn-main"
                       onClick={() => assign(s.id)}
                     >
                       Add
                     </button>
                   ) : (
                     <button
-                      className="bg-red-600 text-white px-2 py-1 rounded hover:bg-red-700"
+                      className="btn btn-danger"
                       onClick={() =>
                         remove(
                           assignments.find(

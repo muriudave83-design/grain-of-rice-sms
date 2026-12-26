@@ -76,7 +76,7 @@ export default function EditStudent() {
         parentIds: selectedParents,
       });
 
-      alert("Student updated successfully");
+      alert("The pupil was saved.");
       navigate("/dashboard/admin/students");
 
     } catch (err) {
@@ -88,84 +88,80 @@ export default function EditStudent() {
   };
 
   if (loading) return <div className="p-6">Loading...</div>;
-  if (!student) return <div className="p-6">Student not found</div>;
+  if (!student) return <div>Pupil not found</div>;
 
   const words = parentSearch.trim().toLowerCase();
   const shownParents = parents.filter((p) => [p.name, p.email, p.phone].some((value) => (value || "").toLowerCase().includes(words)));
 
   return (
-    <div className="p-6 max-w-xl">
-      <h2 className="text-xl font-semibold mb-4">
+    <div className="max-w-xl">
+      <h1 className="text-xl font-semibold mb-4">
         Edit {student.firstName} {student.lastName}
-      </h2>
+      </h1>
 
       <button
         onClick={() => navigate("/dashboard/admin/students")}
-        className="mb-4 text-blue-500"
+        className="mb-4 text-sm text-blue-700 underline"
       >
-        ← Back to Students
+        ← Back to Pupils
       </button>
 
       <form onSubmit={handleSubmit} className="space-y-4">
 
-        <div>
-          <label className="block text-sm font-medium">First Name</label>
+        <label className="field-label">First name
           <input
             type="text"
             value={form.firstName}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, firstName: e.target.value }))
             }
-            className="w-full p-2 border rounded"
+            className="field"
             required
           />
-        </div>
+        </label>
 
-        <div>
-          <label className="block text-sm font-medium">Last Name</label>
+        <label className="field-label">Last name
           <input
             type="text"
             value={form.lastName}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, lastName: e.target.value }))
             }
-            className="w-full p-2 border rounded"
+            className="field"
             required
           />
-        </div>
+        </label>
 
-        <div>
-          <label className="block text-sm font-medium">Admission Number</label>
+        <label className="field-label">Admission number
           <input
             type="text"
             value={form.admissionNo}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, admissionNo: e.target.value }))
             }
-            className="w-full p-2 border rounded"
+            className="field"
           />
-        </div>
+        </label>
 
-        <div>
-          <label className="block text-sm font-medium">Class</label>
+        <label className="field-label">Class
           <select
-            className="w-full p-2 border rounded"
+            className="field"
             value={form.classId}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, classId: e.target.value }))
             }
           >
-            <option value="">Select Class</option>
+            <option value="">Select class</option>
             {classes.map((c) => (
               <option key={c.id} value={String(c.id)}>
                 {c.name}
               </option>
             ))}
           </select>
-        </div>
+        </label>
 
         <div>
-          <p className="block text-sm font-medium">
+          <p className="field-label">
             Parents ({selectedParents.length} linked)
           </p>
 
@@ -175,7 +171,7 @@ export default function EditStudent() {
             placeholder="Search parents by name, email or phone"
             value={parentSearch}
             onChange={(e) => setParentSearch(e.target.value)}
-            className="w-full p-2 border rounded"
+            className="field"
           />
 
           <div className="mt-2 max-h-48 overflow-y-auto border rounded bg-white">
@@ -204,15 +200,15 @@ export default function EditStudent() {
           <button
             type="submit"
             disabled={saving}
-            className="px-4 py-2 bg-blue-600 text-white rounded"
+            className="btn btn-main"
           >
-            {saving ? "Saving..." : "Save Changes"}
+            {saving ? "Saving..." : "Save changes"}
           </button>
 
           <button
             type="button"
             onClick={() => navigate("/dashboard/admin/students")}
-            className="px-4 py-2 border rounded"
+            className="btn btn-plain"
           >
             Cancel
           </button>

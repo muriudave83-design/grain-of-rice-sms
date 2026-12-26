@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../../services/apiClient";
+import { fullName } from "../../utils/adminDisplay";
 
 const ParentsPage = () => {
   const navigate = useNavigate();
@@ -51,27 +52,27 @@ const ParentsPage = () => {
   };
 
   return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-4">
+    <div>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Parents</h1>
 
         <button
           onClick={() => navigate("/dashboard/admin/parents/new")}
-          className="bg-blue-500 text-white px-4 py-2 rounded-lg"
+          className="btn btn-main"
         >
-          + Add Parent
+          + Add parent
         </button>
       </div>
 
       <div className="bg-white border rounded-xl overflow-hidden">
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead className="bg-gray-50 text-gray-600">
             <tr>
               <th className="p-3 text-left">Name</th>
-              <th>Email</th>
-              <th>Phone</th>
-              <th>Children</th>
-              <th>Actions</th>
+              <th className="p-3 text-left">Email</th>
+              <th className="p-3 text-left">Phone</th>
+              <th className="p-3 text-left">Children</th>
+              <th className="p-3 text-left">Actions</th>
             </tr>
           </thead>
 
@@ -91,26 +92,26 @@ const ParentsPage = () => {
             ) : (
               parents.map((parent) => (
                 <tr key={parent.id} className="border-t">
-                  <td className="p-3">{parent.name}</td>
-                  <td>{parent.email}</td>
-                  <td>{parent.phone}</td>
+                  <td className="stack-title p-3">{parent.name}</td>
+                  <td data-label="Email" className="p-3">{parent.email || "—"}</td>
+                  <td data-label="Phone" className="p-3">{parent.phone || "—"}</td>
 
                   {/* 🔥 UPDATED CHILDREN COLUMN */}
-                  <td>
+                  <td data-label="Children" className="p-3">
                     {parent.children?.length > 0 ? (
                       <div className="flex flex-col gap-1">
                         {parent.children.map((child) => (
                           <div
                             key={child.id}
-                            className="flex items-center gap-2"
+                            className="flex flex-wrap items-center gap-2"
                           >
-                            <span>{child.firstName}</span>
+                            <span>{fullName(child)}</span>
 
                             <button
                               onClick={() =>
                                 handleUnlink(parent.id, child.id)
                               }
-                              className="text-red-500 text-xs"
+                              className="btn btn-danger"
                             >
                               Remove
                             </button>
@@ -118,16 +119,16 @@ const ParentsPage = () => {
                         ))}
                       </div>
                     ) : (
-                      "-"
+                      "—"
                     )}
                   </td>
 
-                  <td>
+                  <td className="stack-actions p-3">
                     <button
                       onClick={() =>
                         navigate(`/dashboard/admin/parents/${parent.id}`)
                       }
-                      className="text-blue-600"
+                      className="btn btn-plain"
                     >
                       Edit
                     </button>

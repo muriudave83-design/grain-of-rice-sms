@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import apiClient from "../../services/apiClient";
+import { formatDate, inWords } from "../../utils/adminDisplay";
 
 export default function AdminStudentProfile() {
   const { id } = useParams();
@@ -24,17 +25,17 @@ export default function AdminStudentProfile() {
   if (!student) return <div className="p-6">Loading...</div>;
 
   return (
-    <div className="p-6">
+    <div>
       {/* HEADER */}
       <h1 className="text-2xl font-bold">
         {student.firstName} {student.lastName}
       </h1>
       <p className="text-gray-500 mb-4">
-        Adm No: {student.admissionNo}
+        Admission number: {student.admissionNo}
       </p>
 
       {/* TABS */}
-      <div className="flex gap-2 mb-6 border-b pb-2">
+      <div className="mb-6 flex flex-wrap gap-2 border-b pb-2">
         {["fees", "discipline", "sponsorship"].map((t) => (
           <button
             key={t}
@@ -161,22 +162,19 @@ function DisciplineTab({ studentId }) {
 
       {/* TERM FILTER */}
       <select
+        aria-label="Term"
         value={termId}
         onChange={(e) => setTermId(e.target.value)}
-        className="border p-2 mb-3"
+        className="field mb-3 sm:w-72"
       >
-        <option value="">All Terms</option>
+        <option value="">All terms</option>
 
         {terms.map((t) => (
           <option key={t.id} value={t.id}>
             {t.name} —{" "}
-            {t.startDate
-              ? new Date(t.startDate).toLocaleDateString()
-              : "No start"}{" "}
+            {formatDate(t.startDate, "no start date")}{" "}
             to{" "}
-            {t.endDate
-              ? new Date(t.endDate).toLocaleDateString()
-              : "No end"}
+            {formatDate(t.endDate, "no end date")}
           </option>
         ))}
       </select>
@@ -189,7 +187,7 @@ function DisciplineTab({ studentId }) {
             <p className="font-semibold">{r.type}</p>
             <p>{r.notes || "-"}</p>
             <p className="text-sm text-gray-500">
-              {new Date(r.date).toLocaleDateString()}
+              {formatDate(r.date)}
             </p>
           </div>
         ))
@@ -231,13 +229,14 @@ function SponsorshipTab({ studentId }) {
 
       {/* 🔥 TYPE FILTER */}
       <select
+        aria-label="Type of sponsorship"
         value={typeFilter}
         onChange={(e) => setTypeFilter(e.target.value)}
-        className="border p-2 mb-3"
+        className="field mb-3 sm:w-72"
       >
         <option value="">All</option>
-        <option value="FULL">FULL</option>
-        <option value="HALF">HALF</option>
+        <option value="FULL">Full</option>
+        <option value="HALF">Half</option>
       </select>
 
       {data.length === 0 ? (
@@ -248,7 +247,7 @@ function SponsorshipTab({ studentId }) {
             <p className="font-semibold">
               {s.sponsor?.name || "Unknown Sponsor"}
             </p>
-            <p className="text-sm text-gray-500">{s.type}</p>
+            <p className="text-sm text-gray-500">{inWords(s.type)}</p>
           </div>
         ))
       )}

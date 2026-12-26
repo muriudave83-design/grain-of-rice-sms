@@ -33,7 +33,7 @@ export default function TeachersPanel({
       />
 
       <div className="overflow-x-auto bg-white rounded border border-gray-200">
-        <table className="w-full text-left">
+        <table className="stack-table w-full text-left">
           <thead className="bg-gray-100 text-gray-600 text-xs uppercase">
             <tr>
               <th className="px-4 py-3">Name</th>
@@ -59,15 +59,15 @@ export default function TeachersPanel({
                   key={teacher.id}
                   className="border-t border-gray-200 hover:bg-gray-50 transition"
                 >
-                  <td className="px-4 py-3 text-gray-800">
+                  <td className="stack-title px-4 py-3 text-gray-800">
                     {teacher.name}
                   </td>
 
-                  <td className="px-4 py-3 text-gray-800">
+                  <td data-label="Email" className="px-4 py-3 text-gray-800">
                     {teacher.email}
                   </td>
 
-                  <td className="px-4 py-3">
+                  <td data-label="Status" className="px-4 py-3">
                     <span
                       className={`text-sm ${
                         teacher.isArchived
@@ -85,11 +85,12 @@ export default function TeachersPanel({
                     </span>
                   </td>
 
-                  <td className="px-4 py-3 flex gap-2">
+                  <td className="stack-actions px-4 py-3">
+                    <div className="flex flex-wrap gap-2">
                     {/* Edit */}
                     <button
                       onClick={() => onEdit?.(teacher)}
-                      className="px-3 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600"
+                      className="btn btn-plain"
                     >
                       Edit
                     </button>
@@ -98,14 +99,14 @@ export default function TeachersPanel({
                       {teacher.isArchived ? (
                         <button
                           onClick={() => onRestore?.(teacher.id)}
-                          className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                          className="btn btn-plain"
                         >
                           Restore
                         </button>
                       ) : (
                         <button
                           onClick={() => onArchive?.(teacher.id)}
-                          className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
+                          className="btn btn-danger"
                         >
                           Archive
                         </button>
@@ -114,10 +115,11 @@ export default function TeachersPanel({
                     {/* Reset Password */}
                     <button
                       onClick={() => onReset?.(teacher)}
-                      className="px-3 py-1 text-xs bg-orange-500 text-white rounded hover:bg-orange-600"
+                      className="btn btn-plain"
                     >
-                      Reset
+                      Reset password
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))

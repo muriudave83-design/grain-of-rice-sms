@@ -1,7 +1,16 @@
 import { LogOut, Menu } from "lucide-react";
 
-export default function Topbar({ title = "Admin Dashboard", onMenu, onSignOut, children }) {
-  const userName = localStorage.getItem("name") || "Admin";
+function signedInName() {
+  try {
+    return JSON.parse(localStorage.getItem("user"))?.name || "Admin";
+  } catch {
+    return "Admin";
+  }
+}
+
+// Each page shows its own heading. On a computer the menu already shows the school name.
+export default function Topbar({ title = "Grain of Rice Academy", onMenu, onSignOut, children }) {
+  const userName = signedInName();
 
   return (
     <header className="flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
@@ -11,7 +20,7 @@ export default function Topbar({ title = "Admin Dashboard", onMenu, onSignOut, c
             <Menu size={20} aria-hidden="true" />
           </button>
         )}
-        <div className="truncate text-base font-semibold text-slate-900">{title}</div>
+        <div className="truncate text-base font-semibold text-slate-900 lg:hidden">{title}</div>
       </div>
       <div className="flex shrink-0 items-center gap-2">
         {children}

@@ -9,7 +9,7 @@ import TeachersPanel from "../../components/admin/users/TeachersPanel";
 import ParentsPanel from "../../components/admin/users/ParentsPanel";
 import StudentsPanel from "../../components/admin/users/StudentsPanel";
 
-const ROLES = ["ADMIN", "TEACHER", "PARENT", "STUDENT"];
+const ROLES = { ADMIN: "Administrator", TEACHER: "Teacher", PARENT: "Parent", STUDENT: "Pupil" };
 
 /**
  * 🔥 CRITICAL FIX — NEVER BREAK AGAIN
@@ -248,14 +248,14 @@ export default function UsersPage() {
     }
   }
     return (
-    <div className="p-6">
-      <div className="flex justify-between items-center mb-6">
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Users</h1>
         <button
           onClick={openCreate}
-          className="px-4 py-2 bg-blue-600 text-white rounded text-sm"
+          className="btn btn-main"
         >
-          + New User
+          + Add user
         </button>
       </div>
 
@@ -310,40 +310,42 @@ export default function UsersPage() {
       )}
 
       {showForm && (
-        <div className="fixed inset-0 bg-black/30 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4">
           <form
             onSubmit={submitForm}
-            className="bg-white w-96 p-6 rounded shadow"
+            className="max-h-[90vh] w-full max-w-sm overflow-y-auto rounded bg-white p-5 shadow"
           >
             <h2 className="text-lg font-semibold mb-4">
-              {editingUser ? "Edit User" : "Create User"}
+              {editingUser ? "Edit user" : "Add user"}
             </h2>
 
             {/* NAME */}
             {form.role !== "STUDENT" && (
-              <input
+              <label className="field-label mb-3">Full name
+                <input
                 required
-                placeholder="Full name"
-                className="w-full mb-3 p-2 border rounded"
+                className="field"
                 value={form.name}
                 onChange={(e) =>
                   setForm({ ...form, name: e.target.value })
                 }
               />
+              </label>
             )}
 
             {/* EMAIL (pupils sign in with the admission number instead) */}
             {(editingUser || form.role !== "STUDENT") && (
-              <input
+              <label className="field-label mb-3">Email
+                <input
                 required
                 type="email"
-                placeholder="Email"
-                className="w-full mb-3 p-2 border rounded"
+                className="field"
                 value={form.email}
                 onChange={(e) =>
                   setForm({ ...form, email: e.target.value })
                 }
               />
+              </label>
             )}
 
             {/* NEW STAFF AND PARENTS CHOOSE THEIR OWN PASSWORD */}
@@ -354,56 +356,60 @@ export default function UsersPage() {
             )}
 
             {/* ROLE */}
-            <select
-              className="w-full mb-3 p-2 border rounded"
+            <label className="field-label mb-3">Role
+              <select
+              className="field"
               value={form.role}
               onChange={(e) =>
                 setForm({ ...form, role: e.target.value })
               }
             >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
+              {Object.entries(ROLES).map(([role, label]) => (
+                <option key={role} value={role}>{label}</option>
               ))}
             </select>
+            </label>
 
             {/* STUDENT FIELDS */}
             {form.role === "STUDENT" && (
               <>
+                <label className="field-label mb-3">First name
                 <input
                   required
-                  placeholder="First Name"
-                  className="w-full mb-3 p-2 border rounded"
+                  className="field"
                   value={form.firstName}
                   onChange={(e) =>
                     setForm({ ...form, firstName: e.target.value })
                   }
                 />
+              </label>
 
+                <label className="field-label mb-3">Last name
                 <input
                   required
-                  placeholder="Last Name"
-                  className="w-full mb-3 p-2 border rounded"
+                  className="field"
                   value={form.lastName}
                   onChange={(e) =>
                     setForm({ ...form, lastName: e.target.value })
                   }
                 />
+              </label>
 
+                <label className="field-label mb-3">Admission number
                 <input
                   required
-                  placeholder="Admission Number"
-                  className="w-full mb-3 p-2 border rounded"
+                  className="field"
                   value={form.admissionNo}
                   onChange={(e) =>
                     setForm({ ...form, admissionNo: e.target.value })
                   }
                 />
+              </label>
 
+                <label className="field-label mb-3">Class
                 <select
                   required
-                  className="w-full mb-3 p-2 border rounded"
+                  className="field"
                   value={form.classId}
                   onChange={(e) =>
                     setForm({
@@ -412,22 +418,25 @@ export default function UsersPage() {
                     })
                   }
                 >
-                  <option value="">Select Class</option>
+                  <option value="">Select class</option>
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
                     </option>
                   ))}
                 </select>
+                </label>
 
+                <label className="field-label mb-3">Date of birth
                 <input
                   type="date"
-                  className="w-full mb-3 p-2 border rounded"
+                  className="field"
                   value={form.dob}
                   onChange={(e) =>
                     setForm({ ...form, dob: e.target.value })
                   }
                 />
+                </label>
 
                 {!editingUser && (
                   <p className="mb-3 text-sm text-gray-600">
@@ -437,18 +446,18 @@ export default function UsersPage() {
               </>
             )}
 
-            <div className="flex justify-end space-x-2">
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="px-3 py-1 text-sm border rounded"
+                className="btn btn-plain"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
-                className="px-3 py-1 text-sm bg-blue-600 text-white rounded"
+                className="btn btn-main"
               >
                 Save
               </button>

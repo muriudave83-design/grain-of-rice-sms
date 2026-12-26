@@ -42,79 +42,86 @@ export default function CreateParentPage() {
 };
 
   return (
-    <div className="p-6 max-w-2xl">
-      <h1 className="text-xl font-semibold mb-4">Create Parent</h1>
+    <div className="max-w-2xl">
+      <h1 className="text-xl font-semibold mb-4">Add parent</h1>
 
       <form
         onSubmit={handleSubmit}
-        className="bg-white border rounded-xl p-6 space-y-4"
+        className="space-y-4 rounded-xl border bg-white p-4 sm:p-6"
       >
         {/* BASIC INFO */}
+        <label className="field-label">Full name
         <input
           name="name"
-          placeholder="Full Name"
           value={form.name}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
           required
         />
+        </label>
 
+        <label className="field-label">Email
         <input
           name="email"
-          placeholder="Email"
           value={form.email}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
         />
+        </label>
 
+        <label className="field-label">Phone
         <input
           name="phone"
-          placeholder="Phone"
           value={form.phone}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
         />
+        </label>
 
         {/* EXTRA DETAILS */}
+        <label className="field-label">Relationship, such as mother, father or guardian
         <input
           name="relationship"
-          placeholder="Relationship (e.g. Mother, Father, Guardian)"
           value={form.relationship}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
         />
+        </label>
 
+        <label className="field-label">Address
         <input
           name="address"
-          placeholder="Address"
           value={form.address}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
         />
+        </label>
 
+        <label className="field-label">City
         <input
           name="city"
-          placeholder="City"
           value={form.city}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
         />
+        </label>
 
+        <label className="field-label">Notes (optional)
         <textarea
           name="notes"
-          placeholder="Notes (optional)"
           value={form.notes}
           onChange={handleChange}
-          className="w-full border p-2 rounded"
+          className="field"
           rows={3}
         />
+        </label>
 
         <button
           type="submit"
           disabled={loading}
-          className="bg-blue-500 text-white px-4 py-2 rounded disabled:opacity-50"
+          className="btn btn-main"
         >
-          {loading ? "Saving..." : "Save Parent"}
+          {loading ? "Saving..." : "Save parent"}
         </button>
       </form>
     </div>

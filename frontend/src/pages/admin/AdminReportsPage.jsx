@@ -94,7 +94,7 @@ export default function AdminReportsPage() {
       return;
     }
     if (mode === PRINT_MODE.SELECTED && !selectedStudentId) {
-      setError("Select a student before printing an individual report card.");
+      setError("Choose a pupil before printing one report card.");
       return;
     }
     if (reports.length === 0) {
@@ -130,31 +130,31 @@ export default function AdminReportsPage() {
           </label>
         </div>
 
-        <button type="button" onClick={loadReports} disabled={!classId || !termId || loading} className="mt-4 rounded bg-blue-700 px-4 py-2 text-white disabled:bg-gray-400">
+        <button type="button" onClick={loadReports} disabled={!classId || !termId || loading} className="btn btn-main mt-4">
           {loading ? "Loading report cards…" : "Generate Class Reports"}
         </button>
 
         {reports.length > 0 && (
           <div className="mt-5 border-t pt-4">
-            <p className="mb-3 font-medium">{completeReportCount} of {reports.length} students have complete, printable reports.</p>
+            <p className="mb-3 font-medium">{completeReportCount} of {reports.length} pupils have complete reports that can be printed.</p>
             <label className="block max-w-xl font-medium">
-              Student for individual printing
-              <select aria-label="Selected student" value={selectedStudentId} onChange={(event) => setSelectedStudentId(event.target.value)} className="mt-1 w-full rounded border px-3 py-2">
-                <option value="">Select a student</option>
+              Pupil to print
+              <select aria-label="Pupil to print" value={selectedStudentId} onChange={(event) => setSelectedStudentId(event.target.value)} className="mt-1 w-full rounded border px-3 py-2">
+                <option value="">Choose a pupil</option>
                 {reports.map((report) => <option key={report.studentId} value={report.studentId}>{report.name}{report.admissionNo ? ` — ${report.admissionNo}` : ""}</option>)}
               </select>
             </label>
             <div className="mt-4 flex flex-wrap gap-3">
-              <button type="button" onClick={() => beginPrint(PRINT_MODE.SELECTED)} disabled={!selectedStudentId || Boolean(printMode)} className="rounded bg-green-700 px-4 py-2 text-white disabled:bg-gray-400">Print / Save Selected as PDF</button>
-              <button type="button" onClick={() => beginPrint(PRINT_MODE.ALL)} disabled={Boolean(printMode)} className="rounded bg-emerald-800 px-4 py-2 text-white disabled:bg-gray-400">Print / Save Entire Class as PDF</button>
-              {selectedStudentId && <Link to={`/dashboard/admin/reports/${selectedStudentId}`} className="rounded border px-4 py-2">Open academic summary</Link>}
+              <button type="button" onClick={() => beginPrint(PRINT_MODE.SELECTED)} disabled={!selectedStudentId || Boolean(printMode)} className="btn btn-plain">Print / Save Selected as PDF</button>
+              <button type="button" onClick={() => beginPrint(PRINT_MODE.ALL)} disabled={Boolean(printMode)} className="btn btn-plain">Print / Save Entire Class as PDF</button>
+              {selectedStudentId && <Link to={`/dashboard/admin/reports/${selectedStudentId}`} className="btn btn-plain">Open academic summary</Link>}
             </div>
           </div>
         )}
       </section>
 
       {error && <p role="alert" className="mb-5 rounded border border-red-300 bg-red-50 p-3 text-red-800 print-hidden">{error}</p>}
-      {!loading && classId && termId && reports.length === 0 && !error && <p className="rounded border border-dashed p-4 text-gray-600 print-hidden">Select “Generate Class Reports” to preview every student.</p>}
+      {!loading && classId && termId && reports.length === 0 && !error && <p className="rounded border border-dashed p-4 text-gray-600 print-hidden">Select “Generate Class Reports” to see every pupil.</p>}
 
       {renderedReports.map((student) => (
         <TeacherReportCardSheet

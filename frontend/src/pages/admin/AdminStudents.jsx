@@ -1,7 +1,9 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import apiClient from "../../services/apiClient";
+import { formatDate, formatDateTime, fullName } from "../../utils/adminDisplay";
 import Papa from "papaparse";
+import { ChevronDown } from "lucide-react";
 import StudentSlips from "../../components/StudentSlips";
 
 export default function AdminStudents() {
@@ -117,6 +119,7 @@ export default function AdminStudents() {
   const handleImportCSV = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    e.target.value = ""; // lets the same file be chosen again
 
     Papa.parse(file, {
       header: true,
@@ -147,12 +150,12 @@ export default function AdminStudents() {
 
           (void ["IMPORT RESULT:",res.data], console.info("School operation event: AdminStudents.jsx"));
 
-          alert(`Created: ${res.data.created}, Failed: ${res.data.failed}`);
+          alert(`Pupils added: ${res.data.created}. Not added: ${res.data.failed}.`);
 
           fetchData();
         } catch (err) {
           (void ["IMPORT FAILED:",err], console.error("School operation event: AdminStudents.jsx"));
-          alert("Import failed");
+          alert("The file could not be imported.");
         }
       },
     });
@@ -180,12 +183,10 @@ export default function AdminStudents() {
     return acc;
   }, {});
 
-  const toggleClass = (className) => {
-    setOpenClasses((prev) => ({
-      ...prev,
-      [className]: !prev[className],
-    }));
-  };
+  // Classes start closed so the page stays short. A search opens the classes it finds.
+  const isOpen = (className) => openClasses[className] ?? Boolean(search.trim());
+  const toggleClass = (className) =>
+    setOpenClasses((prev) => ({ ...prev, [className]: !isOpen(className) }));
 
   // ✅ EXPAND + FETCH DETAILS
   const toggleExpand = async (id) => {
@@ -208,15 +209,6 @@ export default function AdminStudents() {
     }
   };
 
-  // ✅ AUTO-OPEN CLASSES
-  useEffect(() => {
-    const initialState = {};
-    Object.keys(groupedStudents).forEach((cls) => {
-      initialState[cls] = true;
-    });
-    setOpenClasses(initialState);
-  }, [students]);
-
   const handleEdit = (student) => {
     navigate(`/dashboard/admin/students/${student.id}/edit`, {
       state: {
@@ -228,13 +220,13 @@ export default function AdminStudents() {
   };
 
   const handleDelete = async (student) => {
-    const fullName = `${student.firstName} ${student.lastName}`;
+    const name = fullName(student);
 
-    const confirmDelete = window.confirm(
-      `Delete ${fullName}? This will archive the student.`
+    const confirmed = window.confirm(
+      `Archive ${name}?\n\nThey leave the class lists and can no longer sign in. Their records are kept, and you can restore them from the Archived page.`
     );
 
-    if (!confirmDelete) return;
+    if (!confirmed) return;
 
     try {
       await apiClient.delete(`/admin/students/${student.id}`);
@@ -243,7 +235,7 @@ export default function AdminStudents() {
       );
     } catch (err) {
       (void ["Failed to delete student",err], console.error("School operation event: AdminStudents.jsx"));
-      alert("Failed to delete student");
+      alert("The pupil could not be archived.");
     }
   };
 
@@ -282,32 +274,30 @@ export default function AdminStudents() {
       fetchData();
     } catch (err) {
       (void ["CREATE STUDENT ERROR:",err], console.error("School operation event: AdminStudents.jsx"));
-      alert(err?.response?.data?.message || "Failed to create student");
+      alert(err?.response?.data?.message || "The pupil could not be added.");
     }
   }
     return (
     <div className="space-y-6">
 
       {/* HEADER */}
-      <div className="flex justify-between items-center">
-        <h1 className="text-xl font-semibold">Students</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-xl font-semibold">Pupils</h1>
 
-        <div className="flex gap-2 items-center">
-          <input
-            type="file"
-            accept=".csv"
-            onChange={handleImportCSV}
-            className="text-sm"
-          />
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="btn btn-plain cursor-pointer focus-within:ring-2 focus-within:ring-blue-500">
+            Import pupils from a file
+            <input type="file" accept=".csv" onChange={handleImportCSV} className="sr-only" />
+          </label>
 
-          <button
-            onClick={() => setShowForm(true)}
-            className="px-4 py-2 bg-blue-600 text-white rounded text-sm"
-          >
-            + Create Student
+          <button type="button" onClick={() => setShowForm(true)} className="btn btn-main">
+            + Add pupil
           </button>
         </div>
       </div>
+      <p className="text-sm text-slate-600">
+        An import file must be a CSV file with the columns firstName, admissionNo and className. The columns lastName and parentName are optional.
+      </p>
 
       {error && (
         <div className="p-3 bg-red-100 text-red-700 rounded">
@@ -318,12 +308,13 @@ export default function AdminStudents() {
       <StudentSlips slips={slips} onClose={() => setSlips([])} />
 
       {/* SEARCH */}
-      <div className="mb-4 flex justify-between items-center">
+      <div>
         <input
-          type="text"
-          placeholder="Search by name, class, or admission no..."
+          type="search"
+          aria-label="Search pupils"
+          placeholder="Search by name, class or admission number"
           value={search}
-          onChange={(e) => setSearch(e.target.value)}
+          onChange={(e) => { setSearch(e.target.value); setOpenClasses({}); }}
           className="w-full md:w-80 px-3 py-2 border rounded-md text-sm"
         />
       </div>
@@ -331,42 +322,38 @@ export default function AdminStudents() {
       <div className="bg-white border rounded overflow-x-auto">
         {loading ? (
           <div className="p-4 text-center">Loading…</div>
-        ) : students.length === 0 ? (
+        ) : filteredStudents.length === 0 ? (
           <div className="p-4 text-center text-gray-500">
-            No students yet
+            {students.length === 0 ? "No pupils yet" : "No pupils match this search"}
           </div>
         ) : (
           Object.entries(groupedStudents).map(
             ([className, classStudents]) => (
-              <div key={className} className="mb-6">
+              <div key={className} className="border-b last:border-b-0">
 
                 {/* CLASS HEADER */}
-                <div
-                  onClick={() => toggleClass(className)}
-                  className="flex justify-between items-center cursor-pointer bg-gray-100 px-4 py-3 rounded-md hover:bg-gray-200"
-                >
-                  <h2 className="text-md font-semibold text-gray-800">
-                    {className}
-                  </h2>
-
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs bg-blue-100 text-blue-700 px-2 py-1 rounded">
-                      {classStudents.length} students
+                <h2>
+                  <button
+                    type="button"
+                    aria-expanded={isOpen(className)}
+                    onClick={() => toggleClass(className)}
+                    className="flex w-full items-center justify-between gap-3 bg-gray-100 px-4 py-3 text-left hover:bg-gray-200 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500"
+                  >
+                    <span className="font-semibold text-gray-800">{className}</span>
+                    <span className="flex items-center gap-3 text-sm text-slate-600">
+                      {classStudents.length} {classStudents.length === 1 ? "pupil" : "pupils"}
+                      <ChevronDown size={18} aria-hidden="true" className={isOpen(className) ? "" : "-rotate-90"} />
                     </span>
+                  </button>
+                </h2>
 
-                    <span className="text-sm">
-                      {openClasses[className] ? "▼" : "▶"}
-                    </span>
-                  </div>
-                </div>
-
-                {openClasses[className] && (
-                  <div className="bg-white border rounded-lg overflow-hidden mt-2">
-                    <table className="w-full text-sm">
+                {isOpen(className) && (
+                  <div>
+                    <table className="stack-table w-full text-sm">
                       <thead className="bg-gray-100 text-left">
                         <tr>
                           <th className="p-3">Name</th>
-                          <th className="p-3">Admission No</th>
+                          <th className="p-3">Admission number</th>
                           <th className="p-3">Parent</th>
                           <th className="p-3">Actions</th>
                         </tr>
@@ -378,55 +365,57 @@ export default function AdminStudents() {
 
                             {/* MAIN ROW */}
                             <tr className="border-t">
-                              <td className="p-3">
+                              <td className="stack-title p-3">
                                 {s.firstName} {s.lastName}
                               </td>
 
-                              <td className="p-3">
+                              <td data-label="Admission no." className="p-3">
                                 {s.admissionNo}
                               </td>
 
-                              <td className="p-3">
+                              <td data-label="Parent" className="p-3">
                                 {s.parentName ||
                                   s.parent?.name ||
                                   "—"}
                               </td>
 
-                              <td className="p-3 flex gap-2">
+                              <td className="stack-actions p-3">
+                              <div className="flex flex-wrap gap-2">
                                 <button
                                   onClick={() => toggleExpand(s.id)}
-                                  className="px-2 py-1 text-xs bg-gray-700 text-white rounded"
+                                  className="btn btn-plain"
                                 >
                                   {expandedStudentId === s.id ? "Hide" : "View"}
                                 </button>
 
                                 <button
                                   onClick={() => handleEdit(s)}
-                                  className="px-2 py-1 text-xs bg-yellow-500 text-white rounded hover:bg-yellow-600"
+                                  className="btn btn-plain"
                                 >
                                   Edit
                                 </button>
 
                                 <Link
                                   to={`/dashboard/admin/reports/${s.id}`}
-                                  className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
+                                  className="btn btn-plain"
                                 >
                                   Report
                                 </Link>
 
                                 <Link
                                   to={`/dashboard/admin/students/${s.id}`}
-                                  className="px-2 py-1 text-xs bg-indigo-600 text-white rounded hover:bg-indigo-700"
+                                  className="btn btn-plain"
                                 >
                                   Profile
                                 </Link>
 
                                 <button
                                   onClick={() => handleDelete(s)}
-                                  className="px-2 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
+                                  className="btn btn-danger"
                                 >
-                                  Delete
+                                  Archive
                                 </button>
+                                </div>
                               </td>
                             </tr>
 
@@ -434,7 +423,7 @@ export default function AdminStudents() {
                             {expandedStudentId === s.id && (
                               <tr>
                                 <td colSpan="4">
-                                  <div className="bg-gray-900 text-white p-4 rounded-md mt-2">
+                                  <div className="bg-slate-50 p-4">
 
                                     {/* ATTENDANCE */}
                                     <div className="mb-3">
@@ -447,25 +436,26 @@ export default function AdminStudents() {
 
                                     {/* 🔥 CONTACT LOG (FIXED) */}
                                     <div className="mb-3">
-                                      <strong>Parent Contact Log</strong>
+                                      <strong>Notes about contact with parents</strong>
 
-                                      <div className="text-sm opacity-70 mt-1 space-y-1">
+                                      <div className="mt-1 space-y-1 text-sm text-slate-600">
                                         {studentDetails[s.id]?.logs?.length
                                           ? studentDetails[s.id].logs.map((log, i) => (
                                               <div key={i}>
                                                 • {log.message} —{" "}
-                                                <span className="text-xs opacity-60">
-                                                  {log.createdAt && new Date(log.createdAt).toLocaleString()}
+                                                <span className="text-xs text-slate-500">
+                                                  {formatDateTime(log.createdAt)}
                                                 </span>
                                               </div>
                                             ))
-                                          : "No logs yet"}
+                                          : "No notes yet"}
                                       </div>
 
                                       {/* ✅ FIXED INPUT */}
                                       <input
                                         type="text"
-                                        placeholder="Add note..."
+                                        aria-label="New note about contact with parents"
+                                        placeholder="Write a note"
                                         value={logInputs[s.id] || ""}
                                         onChange={(e) =>
                                           setLogInputs({
@@ -473,28 +463,28 @@ export default function AdminStudents() {
                                             [s.id]: e.target.value,
                                           })
                                         }
-                                        className="w-full mt-2 p-2 text-black rounded"
+                                        className="field mt-2"
                                       />
 
                                       {/* ✅ SAVE BUTTON */}
                                       <button
                                         onClick={() => handleAddLog(s.id)}
-                                        className="mt-2 px-3 py-1 bg-green-600 text-white text-xs rounded"
+                                        className="btn btn-main mt-2"
                                       >
-                                        Save Note
+                                        Save note
                                       </button>
                                     </div>
 
                                     {/* DISCIPLINE HISTORY */}
                                     <div className="mb-3">
-                                      <strong>Discipline History</strong>
+                                      <strong>Discipline</strong>
 
-                                      <div className="text-sm opacity-70 mt-1 space-y-1">
+                                      <div className="mt-1 space-y-1 text-sm text-slate-600">
                                         {studentDetails[s.id]?.discipline?.length ? (
                                           studentDetails[s.id].discipline.map((item, i) => (
                                             <div
                                               key={i}
-                                              className="border border-gray-700 rounded p-2"
+                                              className="rounded border bg-white p-2"
                                             >
                                               <div>
                                                 <strong>{item.type}</strong>
@@ -504,10 +494,8 @@ export default function AdminStudents() {
                                                 {item.notes || "No notes"}
                                               </div>
 
-                                              <div className="text-xs opacity-60 mt-1">
-                                                {item.date
-                                                  ? new Date(item.date).toLocaleDateString()
-                                                  : ""}
+                                              <div className="text-xs text-slate-500 mt-1">
+                                                {formatDate(item.date, "")}
                                                 {item.term?.name
                                                   ? ` • ${item.term.name}`
                                                   : ""}
@@ -522,7 +510,7 @@ export default function AdminStudents() {
 
                                     {/* HEALTH */}
                                     <div>
-                                      <strong>Health Notes</strong>
+                                      <strong>Health notes</strong>
                                         <textarea
                                           value={
                                             healthInputs[s.id] ??
@@ -535,15 +523,16 @@ export default function AdminStudents() {
                                               [s.id]: e.target.value,
                                             })
                                           }
-                                          placeholder="Allergies, medication, etc..."
-                                          className="w-full mt-2 p-2 text-black rounded"
+                                          aria-label="Health notes"
+                                          placeholder="Allergies, medication and so on"
+                                          className="field mt-2"
                                         />
 
                                         <button
                                           onClick={() => handleSaveHealth(s.id)}
-                                          className="mt-2 px-3 py-1 bg-blue-600 text-white text-xs rounded"
+                                          className="btn btn-main mt-2"
                                         >
-                                          Save Health Notes
+                                          Save health notes
                                         </button>
                                     </div>
 
@@ -566,17 +555,17 @@ export default function AdminStudents() {
             {showForm && (
         <form
           onSubmit={submitForm}
-          className="fixed inset-0 bg-black/30 flex items-center justify-center"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
         >
-          <div className="bg-white p-6 rounded w-96 space-y-4">
+          <div className="max-h-[90vh] w-full max-w-sm space-y-4 overflow-y-auto rounded bg-white p-5">
             <h2 className="text-lg font-semibold">
-              Create Student
+              Add pupil
             </h2>
 
-            <input
+            <label className="field-label">First name
+              <input
               required
-              placeholder="First name"
-              className="w-full p-2 border rounded"
+              className="field"
               value={form.firstName}
               onChange={(e) =>
                 setForm({
@@ -585,11 +574,12 @@ export default function AdminStudents() {
                 })
               }
             />
+            </label>
 
-            <input
+            <label className="field-label">Last name
+              <input
               required
-              placeholder="Last name"
-              className="w-full p-2 border rounded"
+              className="field"
               value={form.lastName}
               onChange={(e) =>
                 setForm({
@@ -598,11 +588,12 @@ export default function AdminStudents() {
                 })
               }
             />
+            </label>
 
-            <input
+            <label className="field-label">Admission number
+              <input
               required
-              placeholder="Admission number"
-              className="w-full p-2 border rounded"
+              className="field"
               value={form.admissionNo}
               onChange={(e) =>
                 setForm({
@@ -611,10 +602,12 @@ export default function AdminStudents() {
                 })
               }
             />
+            </label>
 
+            <label className="field-label">Class
             <select
               required
-              className="w-full p-2 border rounded"
+              className="field"
               value={form.classId}
               onChange={(e) =>
                 setForm({
@@ -630,9 +623,11 @@ export default function AdminStudents() {
                 </option>
               ))}
             </select>
+            </label>
 
+            <label className="field-label">Parent (optional)
             <select
-              className="w-full p-2 border rounded"
+              className="field"
               value={form.parentId}
               onChange={(e) =>
                 setForm({
@@ -642,7 +637,7 @@ export default function AdminStudents() {
               }
             >
               <option value="">
-                Link parent (optional)
+                No parent
               </option>
               {parents.map((p) => (
                 <option key={p.id} value={p.id}>
@@ -650,21 +645,22 @@ export default function AdminStudents() {
                 </option>
               ))}
             </select>
+            </label>
 
             <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setShowForm(false)}
-                className="px-3 py-1 border rounded"
+                className="btn btn-plain"
               >
                 Cancel
               </button>
 
               <button
                 type="submit"
-                className="px-3 py-1 bg-blue-600 text-white rounded"
+                className="btn btn-main"
               >
-                Create
+                Add pupil
               </button>
             </div>
           </div>

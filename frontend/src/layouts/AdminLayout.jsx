@@ -1,35 +1,9 @@
 import { useEffect, useState } from "react";
-import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { Outlet, useNavigate } from "react-router-dom";
 import { GraduationCap, X } from "lucide-react";
 import SidebarNav from "../pages/admin/components/SidebarNav";
 import Topbar from "../pages/admin/components/Topbar";
 import NotificationBell from "../pages/notifications/NotificationBell";
-
-// The first match wins, so longer addresses come before the shorter ones they contain.
-const TITLES = [
-  ["/academic-rollover", "Academic Year Rollover"],
-  ["/student-access", "Pupil accounts"],
-  ["/publish-results", "Publish results"],
-  ["/attendance-reports", "Attendance Reports"],
-  ["/teacher-subjects", "Teacher Assignments"],
-  ["/class-subjects", "Class Subject Assignment"],
-  ["/teaching-groups", "Teaching Groups"],
-  ["/archived", "Archived"],
-  ["/terms", "Terms"],
-  ["/reports", "Reports"],
-  ["/students", "Students"],
-  ["/classes", "Classes"],
-  ["/attendance", "Attendance"],
-  ["/fees", "Fees"],
-  ["/sponsorship", "Sponsorship"],
-  ["/discipline", "Discipline"],
-  ["/users", "Users"],
-  ["/parents", "Parents"],
-  ["/teachers", "Teachers"],
-  ["/subjects", "Subjects"],
-  ["/categories", "Categories"],
-  ["/grades", "Grades"],
-];
 
 function SchoolName() {
   return (
@@ -45,9 +19,7 @@ function SchoolName() {
 
 export default function AdminLayout() {
   const navigate = useNavigate();
-  const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
-  const title = TITLES.find(([part]) => pathname.includes(part))?.[1] ?? "Dashboard";
 
   useEffect(() => {
     if (!menuOpen) return undefined;
@@ -89,7 +61,7 @@ export default function AdminLayout() {
 
       {/* Printed report cards are placed against the page itself, so nothing around the content may be positioned. */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar title={title} onMenu={() => setMenuOpen(true)} onSignOut={handleLogout}><NotificationBell /></Topbar>
+        <Topbar onMenu={() => setMenuOpen(true)} onSignOut={handleLogout}><NotificationBell /></Topbar>
         <main className="min-w-0 p-4 md:p-6"><Outlet /></main>
       </div>
     </div>

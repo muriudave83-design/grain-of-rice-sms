@@ -16,7 +16,7 @@ const TOP = [
 const SECTIONS = [
   { key: "management", title: "Management", links: [
     ["users", "Users", UserCog],
-    ["students", "Students", GraduationCap],
+    ["students", "Pupils", GraduationCap],
     ["parents", "Parents", Users],
     ["teachers", "Teachers", Presentation],
     ["classes", "Classes", School],

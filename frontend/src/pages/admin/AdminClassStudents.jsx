@@ -5,11 +5,18 @@ import apiClient from "../../services/apiClient";
 export default function AdminClassStudents() {
   const { classId } = useParams();
   const [students, setStudents] = useState([]);
+  const [className, setClassName] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
   useEffect(() => {
     fetchStudents();
+  }, [classId]);
+
+  useEffect(() => {
+    apiClient.get("/admin/classes?includeArchived=true")
+      .then((res) => setClassName(res.data.find((item) => String(item.id) === classId)?.name || ""))
+      .catch(() => setClassName(""));
   }, [classId]);
 
   async function fetchStudents() {
@@ -23,17 +30,17 @@ export default function AdminClassStudents() {
       setStudents(res.data || []);
     } catch (err) {
       (void [err], console.error("School operation event: AdminClassStudents.jsx"));
-      setError("Failed to load students");
+      setError("The pupils could not be loaded.");
     } finally {
       setLoading(false);
     }
   }
 
   return (
-    <div className="p-6 space-y-6">
-      <div className="flex items-center justify-between">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">
-          Class Students (Class ID: {classId})
+          {className ? `Pupils in ${className}` : "Class pupils"}
         </h1>
         <Link
           to="/dashboard/admin/classes"
@@ -50,11 +57,11 @@ export default function AdminClassStudents() {
       )}
 
       <div className="bg-white border rounded overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="p-3 text-left">Name</th>
-              <th className="p-3 text-left">Admission No</th>
+              <th className="p-3 text-left">Admission number</th>
               <th className="p-3 text-left">Parent</th>
             </tr>
           </thead>
@@ -71,17 +78,17 @@ export default function AdminClassStudents() {
                   colSpan="3"
                   className="p-8 text-center text-gray-500"
                 >
-                  No students are assigned to this class yet.
+                  There are no pupils in this class yet.
                 </td>
               </tr>
             ) : (
               students.map((s) => (
                 <tr key={s.id} className="border-t">
-                  <td className="p-3">
+                  <td className="stack-title p-3">
                     {s.firstName} {s.lastName}
                   </td>
-                  <td className="p-3">{s.admissionNo}</td>
-                  <td className="p-3">
+                  <td data-label="Admission no." className="p-3">{s.admissionNo}</td>
+                  <td data-label="Parent" className="p-3">
                     {s.parentLinks?.[0]?.parent?.name ||
                       "—"}
                   </td>

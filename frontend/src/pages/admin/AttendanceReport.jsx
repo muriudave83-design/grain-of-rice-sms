@@ -1,8 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
-
-const thStyle = { padding: "10px", textAlign: "left", borderBottom: "1px solid #ddd" };
-const tdStyle = { padding: "10px", borderBottom: "1px solid #eee" };
+import { formatDate, inWords } from "../../utils/adminDisplay";
 
 export default function AttendanceReport() {
   const [classes, setClasses] = useState([]);
@@ -73,67 +71,73 @@ export default function AttendanceReport() {
   };
 
   return (
-    <div style={{ padding: "20px" }}>
-      <h2 style={{ marginBottom: "20px" }}>Attendance Report</h2>
-      <div style={{ display: "flex", gap: "10px", marginBottom: "20px", flexWrap: "wrap" }}>
+    <div>
+      <h1 className="mb-4 text-xl font-semibold">Attendance Reports</h1>
+      <div className="mb-5 grid items-end gap-3 sm:grid-cols-2 lg:flex">
+        <label className="field-label">Class
         <select
           value={classId}
           onChange={(event) => { setClassId(event.target.value); resetReport(); }}
-          style={{ padding: "8px" }}
+          className="field"
         >
-          <option value="">Select Class</option>
+          <option value="">Select class</option>
           {classes.map((schoolClass) => (
             <option key={schoolClass.id} value={schoolClass.id}>{schoolClass.name}</option>
           ))}
         </select>
+        </label>
+        <label className="field-label">From
         <input
           type="date"
           value={startDate}
           onChange={(event) => { setStartDate(event.target.value); resetReport(); }}
-          style={{ padding: "8px" }}
+          className="field"
         />
+        </label>
+        <label className="field-label">To
         <input
           type="date"
           value={endDate}
           onChange={(event) => { setEndDate(event.target.value); resetReport(); }}
-          style={{ padding: "8px" }}
+          className="field"
         />
-        <button onClick={fetchReport} style={{ background: "#2563eb", color: "white", padding: "8px 16px", border: "none" }}>
-          Generate Report
+        </label>
+        <button onClick={fetchReport} className="btn btn-main">
+          Show report
         </button>
         <button
           onClick={exportCSV}
           disabled={!data.length}
-          style={{ background: "#16a34a", color: "white", padding: "8px 16px", border: "none", cursor: data.length ? "pointer" : "not-allowed", opacity: data.length ? 1 : 0.5 }}
+          className="btn btn-plain"
         >
-          Export CSV
+          Download as a spreadsheet (CSV)
         </button>
       </div>
 
-      {loading ? <p>Loading...</p> : data.length === 0 ? <p>No attendance records found.</p> : (
-        <div style={{ overflowX: "auto" }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", background: "white" }}>
+      {loading ? <p>Loading...</p> : data.length === 0 ? <p className="text-slate-600">{summary ? "No attendance records found." : "Choose a class and dates, then press Show report."}</p> : (
+        <div className="overflow-x-auto rounded border bg-white">
+          <table className="stack-table w-full text-sm">
             <thead>
-              <tr style={{ background: "#f3f4f6" }}>
-                <th style={thStyle}>Student Name</th>
-                <th style={thStyle}>Admission No</th>
-                <th style={thStyle}>Date</th>
-                <th style={thStyle}>Daily Result</th>
-                <th style={thStyle}>Morning</th>
-                <th style={thStyle}>Afternoon</th>
-                <th style={thStyle}>Full-day Absent</th>
+              <tr className="bg-gray-100 text-left">
+                <th className="p-3">Name</th>
+                <th className="p-3">Admission number</th>
+                <th className="p-3">Date</th>
+                <th className="p-3">Result for the day</th>
+                <th className="p-3">Morning</th>
+                <th className="p-3">Afternoon</th>
+                <th className="p-3">Absent all day</th>
               </tr>
             </thead>
             <tbody>
               {data.map((record) => (
-                <tr key={`${record.studentId}-${record.date}`}>
-                  <td style={tdStyle}>{record.studentName}</td>
-                  <td style={tdStyle}>{record.admissionNumber}</td>
-                  <td style={tdStyle}>{String(record.date).slice(0, 10)}</td>
-                  <td style={{ ...tdStyle, fontWeight: "bold" }}>{record.status}</td>
-                  <td style={tdStyle}>{record.morningStatus ?? record.legacyStatus ?? "—"}</td>
-                  <td style={tdStyle}>{record.afternoonStatus ?? "—"}</td>
-                  <td style={tdStyle}>{record.absentForDay ? "Yes" : "No"}</td>
+                <tr key={`${record.studentId}-${record.date}`} className="border-t">
+                  <td className="stack-title p-3">{record.studentName}</td>
+                  <td data-label="Admission no." className="p-3">{record.admissionNumber}</td>
+                  <td data-label="Date" className="p-3">{formatDate(record.date)}</td>
+                  <td data-label="Result" className="p-3 font-semibold">{inWords(record.status)}</td>
+                  <td data-label="Morning" className="p-3">{inWords(record.morningStatus ?? record.legacyStatus) || "—"}</td>
+                  <td data-label="Afternoon" className="p-3">{inWords(record.afternoonStatus) || "—"}</td>
+                  <td data-label="Absent all day" className="p-3">{record.absentForDay ? "Yes" : "No"}</td>
                 </tr>
               ))}
             </tbody>
@@ -142,10 +146,10 @@ export default function AttendanceReport() {
       )}
 
       {summary && (
-        <div style={{ marginTop: "30px" }}>
-          <h3>Report Summary</h3>
-          <p>
-            Students {summary.totalStudents} · Student-days {summary.totalStudentDays} · Present {summary.present} · Absent {summary.absent} · Late {summary.late} · Excused {summary.excused} · Incomplete {summary.incomplete}
+        <div className="mt-6">
+          <h2 className="font-semibold">Summary</h2>
+          <p className="mt-1 text-sm text-slate-700">
+            Pupils {summary.totalStudents} · Days marked, all pupils added together {summary.totalStudentDays} · Present {summary.present} · Absent {summary.absent} · Late {summary.late} · Excused {summary.excused} · Incomplete {summary.incomplete}
           </p>
         </div>
       )}

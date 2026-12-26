@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
+import { formatDate } from "../../utils/adminDisplay";
 import PrivateLink from "../../components/PrivateLink";
 
 export default function AdminTeachers() {
@@ -80,8 +81,8 @@ export default function AdminTeachers() {
   if (loading) return <div>Loading teachers...</div>;
 
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-semibold mb-6">
+    <div>
+      <h1 className="mb-4 text-xl font-semibold">
         Teachers
       </h1>
 
@@ -93,28 +94,30 @@ export default function AdminTeachers() {
         className="bg-white p-4 rounded shadow mb-6 max-w-md"
       >
         <h2 className="text-lg font-semibold mb-3">
-          Add Teacher
+          Add teacher
         </h2>
 
+        <label className="field-label mb-3">Full name
         <input
           type="text"
           name="name"
-          placeholder="Full name"
           value={form.name}
           onChange={handleChange}
-          className="w-full border p-2 mb-2"
+          className="field"
           required
         />
+        </label>
 
+        <label className="field-label mb-3">Email
         <input
           type="email"
           name="email"
-          placeholder="Email"
           value={form.email}
           onChange={handleChange}
-          className="w-full border p-2 mb-2"
+          className="field"
           required
         />
+        </label>
 
         <p className="mb-3 text-sm text-gray-600">
           After you save, a private link appears here. Send it to the teacher so they can choose their own password.
@@ -128,20 +131,20 @@ export default function AdminTeachers() {
 
         <button
           type="submit"
-          className="bg-blue-600 text-white px-4 py-2 rounded"
+          className="btn btn-main"
         >
-          Create Teacher
+          Add teacher
         </button>
       </form>
 
       {/* Teachers Table */}
       <div className="bg-white rounded shadow">
-        <table className="w-full text-left">
+        <table className="stack-table w-full text-left text-sm">
           <thead className="bg-gray-100">
             <tr>
               <th className="p-3">Name</th>
               <th className="p-3">Email</th>
-              <th className="p-3">Created</th>
+              <th className="p-3">Added</th>
               <th className="p-3">Status</th>
               <th className="p-3">Actions</th>
             </tr>
@@ -149,22 +152,18 @@ export default function AdminTeachers() {
           <tbody>
             {teachers.map((t) => (
               <tr key={t.id} className="border-t">
-                <td className="p-3">{t.name}</td>
-                <td className="p-3">{t.email}</td>
-                <td className="p-3">
-                  {new Date(
-                    t.createdAt
-                  ).toLocaleDateString()}
-                </td>
+                <td className="stack-title p-3">{t.name}</td>
+                <td data-label="Email" className="p-3">{t.email}</td>
+                <td data-label="Added" className="p-3">{formatDate(t.createdAt)}</td>
 
-                <td className={`p-3 text-sm ${t.isArchived ? "text-red-600" : "text-green-600"}`}>
+                <td data-label="Status" className={`p-3 ${t.isArchived ? "text-red-600" : "text-green-600"}`}>
                   {t.isArchived ? "Archived" : t.isActive ? "Active" : "Inactive"}
                 </td>
 
-                <td className="p-3">
+                <td className="stack-actions p-3">
                   <button
                     onClick={() => changeAccess(t)}
-                    className={`px-3 py-1 text-white text-xs rounded ${t.isArchived ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}`}
+                    className={`btn ${t.isArchived ? "btn-plain" : "btn-danger"}`}
                   >
                     {t.isArchived ? "Restore" : "Archive"}
                   </button>

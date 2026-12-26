@@ -12,6 +12,7 @@ export default function UserSearch({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
+        aria-label={placeholder}
         className="
           w-full
           px-4 py-2

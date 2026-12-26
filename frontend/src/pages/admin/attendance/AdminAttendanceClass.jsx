@@ -1,23 +1,24 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import apiClient from "../../../services/apiClient";
+import { formatDate, inWords } from "../../../utils/adminDisplay";
 
 const STATUSES = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
 
 function PeriodControls({ status, disabled, closed, onMark }) {
-  if (closed) return <span>{status ? status[0] + status.slice(1).toLowerCase() : "Not marked"}</span>;
-  if (disabled) return <span className="text-gray-500">Not Started</span>;
+  if (closed) return <span>{inWords(status) || "Not marked"}</span>;
+  if (disabled) return <span className="text-gray-500">Not started</span>;
   return (
     <div className="flex flex-wrap gap-1">
       {STATUSES.map((value) => (
         <button
           key={value}
           onClick={() => onMark(value)}
-          className={`px-2 py-1 rounded text-xs border ${
-            status === value ? "bg-gray-900 text-white" : "bg-white hover:bg-gray-100"
+          className={`rounded border px-2 py-1 text-xs ${
+            status === value ? "border-blue-600 bg-blue-600 text-white" : "bg-white hover:bg-gray-100"
           }`}
         >
-          {value[0] + value.slice(1).toLowerCase()}
+          {inWords(value)}
         </button>
       ))}
     </div>
@@ -34,6 +35,7 @@ export default function AdminAttendanceClass() {
   const { classId } = useParams();
   const navigate = useNavigate();
   const [students, setStudents] = useState([]);
+  const [className, setClassName] = useState("");
   const [afternoonInitialized, setAfternoonInitialized] = useState(false);
   const [legacyOnly, setLegacyOnly] = useState(false);
   const [session, setSession] = useState({ id: null, status: null });
@@ -60,6 +62,12 @@ export default function AdminAttendanceClass() {
     fetchStudents().catch((error) => (void ["Failed to fetch attendance",error], console.error("School operation event: AdminAttendanceClass.jsx")));
   }, [fetchStudents]);
 
+  useEffect(() => {
+    apiClient.get("/admin/attendance/classes")
+      .then((res) => setClassName(res.data.find((item) => String(item.id) === classId)?.name || ""))
+      .catch(() => setClassName(""));
+  }, [classId]);
+
   // The list is read again even after a refusal, so the page always shows what is really saved.
   const save = async (url, body) => {
     setMessage("");
@@ -85,7 +93,7 @@ export default function AdminAttendanceClass() {
       morning.NOT_MARKED && `${morning.NOT_MARKED} not marked for the morning`,
       afternoon.NOT_MARKED && `${afternoon.NOT_MARKED} not marked for the afternoon`,
     ].filter(Boolean).join(" and ");
-    if (!window.confirm(`Submit the register for ${selectedDate}?\n\n${missing ? `Pupils: ${missing}.\n\n` : ""}Once submitted, it cannot be changed.`)) return;
+    if (!window.confirm(`Submit the ${className} register for ${formatDate(selectedDate)}?\n\n${missing ? `Pupils: ${missing}.\n\n` : ""}Once submitted, it cannot be changed.`)) return;
     save(`/attendance/sessions/${session.id}/submit`, {});
   };
 
@@ -100,21 +108,23 @@ export default function AdminAttendanceClass() {
   ).length;
 
   return (
-    <div className="p-6">
+    <div>
       <button
         onClick={() => navigate("/dashboard/admin/attendance")}
-        className="mb-4 px-4 py-2 bg-gray-700 text-white rounded"
+        className="btn btn-plain mb-4"
       >
         ← Back to Attendance
       </button>
 
-      <h1 className="text-xl font-semibold mb-4">Class Attendance</h1>
+      <h1 className="text-xl font-semibold mb-4">{className ? `Register for ${className}` : "Class register"}</h1>
+      <label className="field-label mb-4 sm:w-60">Date
       <input
         type="date"
         value={selectedDate}
         onChange={(event) => { setMessage(""); setSelectedDate(event.target.value); }}
-        className="border rounded px-3 py-2 mb-4"
+        className="field"
       />
+      </label>
       <p className="mb-4 text-sm text-gray-600">
         Register: {closed ? "Submitted. It can no longer be changed." : session.id ? "Not submitted yet" : "Not started"}
       </p>
@@ -122,8 +132,7 @@ export default function AdminAttendanceClass() {
 
       {legacyOnly && (
         <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded">
-          Historical single-session attendance is shown as legacy data and has not been
-          converted to Morning or Afternoon.
+          This is an older register with one mark for the whole day, so it is not split into morning and afternoon.
         </div>
       )}
 
@@ -141,56 +150,56 @@ export default function AdminAttendanceClass() {
         <div className="border rounded p-4">
           <h2 className="font-semibold">Daily result</h2>
           <p>Full-day absent: {dailyAbsent}</p>
-          <p>Total active students: {students.length}</p>
+          <p>Pupils in class: {students.length}</p>
         </div>
       </div>
 
       {!closed && <div className="flex flex-wrap gap-2 mb-4">
         <button
           onClick={() => markAllPresent("MORNING")}
-          className="px-4 py-2 bg-blue-600 text-white rounded"
+          className="btn btn-plain"
         >
-          Mark All Morning Present
+          Mark everyone present, morning
         </button>
         {!afternoonInitialized ? (
-          <button onClick={startAfternoon} className="px-4 py-2 bg-purple-600 text-white rounded">
-            Start Afternoon
+          <button onClick={startAfternoon} className="btn btn-plain">
+            Start afternoon
           </button>
         ) : (
           <button
             onClick={() => markAllPresent("AFTERNOON")}
-            className="px-4 py-2 bg-indigo-600 text-white rounded"
+            className="btn btn-plain"
           >
-            Mark All Afternoon Present
+            Mark everyone present, afternoon
           </button>
         )}
         {session.id && (
-          <button onClick={submitRegister} className="px-4 py-2 bg-red-600 text-white rounded">
-            Submit Register
+          <button onClick={submitRegister} className="btn btn-main">
+            Submit register
           </button>
         )}
       </div>}
 
-      <table className="w-full border bg-white">
+      <table className="stack-table stack-narrow w-full border bg-white">
         <thead className="bg-gray-100">
           <tr>
-            <th className="p-3 border text-left">Student</th>
+            <th className="p-3 border text-left">Pupil</th>
             <th className="p-3 border text-left">Morning</th>
             <th className="p-3 border text-left">Afternoon</th>
           </tr>
         </thead>
         <tbody>
           {students.map((student) => (
-            <tr key={student.studentId}>
-              <td className="p-3 border">{student.name}</td>
-              <td className="p-3 border">
+            <tr key={student.studentId} className="border-t">
+              <td className="stack-title p-3 border">{student.name}</td>
+              <td data-label="Morning" className="p-3 border">
                 <PeriodControls
                   status={student.morningStatus}
                   closed={closed}
                   onMark={(status) => markAttendance(student.studentId, status, "MORNING")}
                 />
               </td>
-              <td className="p-3 border">
+              <td data-label="Afternoon" className="p-3 border">
                 <PeriodControls
                   status={student.afternoonStatus}
                   disabled={!afternoonInitialized}

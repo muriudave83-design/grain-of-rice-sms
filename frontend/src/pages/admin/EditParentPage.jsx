@@ -72,7 +72,7 @@ export default function EditParentPage() {
   };
 
   const handleResetPassword = () => {
-    alert("Use Account access to choose the linked user and issue a private recovery link. Their existing password will not change until they use it.");
+    alert("The Pupil accounts page opens next. Choose this parent there and make a private link. Their password does not change until they use the link.");
     navigate("/dashboard/admin/student-access");
   };
 
@@ -81,72 +81,69 @@ export default function EditParentPage() {
   }
 
   return (
-    <div className="p-6 max-w-xl">
-      <h2 className="text-xl font-semibold mb-4">Edit Parent</h2>
+    <div className="max-w-xl">
+      <h1 className="text-xl font-semibold mb-4">Edit parent</h1>
 
       {/* 🔙 BACK BUTTON */}
       <button
         onClick={() => navigate("/dashboard/admin/parents")}
-        className="mb-4 text-blue-500"
+        className="mb-4 text-sm text-blue-700 underline"
       >
         ← Back to Parents
       </button>
 
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* NAME */}
-        <div>
-          <label className="block text-sm font-medium">Full Name</label>
+        <label className="field-label">Full name
           <input
             type="text"
             value={form.name}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, name: e.target.value }))
             }
-            className="w-full border p-2 rounded"
+            className="field"
             required
           />
-        </div>
+        </label>
 
         {/* EMAIL */}
-        <div>
-          <label className="block text-sm font-medium">Email</label>
+        <label className="field-label">Email
           <input
             type="email"
             value={form.email}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, email: e.target.value }))
             }
-            className="w-full border p-2 rounded"
+            className="field"
           />
-        </div>
+        </label>
 
         {/* PHONE */}
-        <div>
-          <label className="block text-sm font-medium">Phone</label>
+        <label className="field-label">Phone
           <input
             type="text"
             value={form.phone}
             onChange={(e) =>
               setForm((prev) => ({ ...prev, phone: e.target.value }))
             }
-            className="w-full border p-2 rounded"
+            className="field"
           />
-        </div>
+        </label>
 
         {/* ACTION BUTTONS */}
-        <div className="flex gap-3 mt-4">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="submit"
             disabled={saving}
-            className="bg-blue-600 text-white px-4 py-2 rounded disabled:opacity-50"
+            className="btn btn-main"
           >
-            {saving ? "Updating..." : "Update Parent"}
+            {saving ? "Saving..." : "Save changes"}
           </button>
 
           <button
             type="button"
             onClick={handleArchive}
-            className="bg-red-500 text-white px-4 py-2 rounded"
+            className="btn btn-danger"
           >
             Archive
           </button>
@@ -154,9 +151,9 @@ export default function EditParentPage() {
           <button
             type="button"
             onClick={handleResetPassword}
-            className="bg-yellow-500 text-black px-4 py-2 rounded"
+            className="btn btn-plain"
           >
-            Reset Password
+            Reset password
           </button>
         </div>
       </form>

@@ -67,22 +67,24 @@ export default function AdminCategories() {
   return (
     <div>
       <h1 className="text-xl font-semibold mb-4">
-        Assignment Categories
+        Categories
       </h1>
 
-      <form onSubmit={handleCreate} className="mb-6 space-y-2">
+      <form onSubmit={handleCreate} className="mb-6 grid items-end gap-3 rounded border bg-white p-4 sm:flex sm:flex-wrap">
+        <label className="field-label">Category name
         <input
           type="text"
-          placeholder="Category name (e.g. Exam)"
+          placeholder="Such as Exam"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="border p-2 w-full"
+          className="field sm:w-64"
         />
+        </label>
         <button
           type="submit"
-          className="bg-black text-white px-4 py-2"
+          className="btn btn-main"
         >
-          Create Category
+          Add category
         </button>
       </form>
 
@@ -93,13 +95,14 @@ export default function AdminCategories() {
           {categories.map((cat) => (
             <li
               key={cat.id}
-              className="flex justify-between items-center border p-3 rounded"
+              className="flex flex-wrap items-center justify-between gap-3 rounded border bg-white p-3"
             >
               <span className="font-medium">
                 {cat.name}
               </span>
 
               <div className="flex items-center gap-3">
+                <label className="flex items-center gap-2 text-sm text-slate-600">Weight
                 <input
                   type="number"
                   min="0"
@@ -113,15 +116,12 @@ export default function AdminCategories() {
                   }
                   className="w-20 border p-1 text-center rounded"
                 />
-
-                <span className="text-sm text-gray-500">
-                  Weight
-                </span>
+                </label>
 
                 {/* ✅ DELETE BUTTON */}
                 <button
                   onClick={() => handleDelete(cat.id)}
-                  className="px-3 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700"
+                  className="btn btn-danger"
                 >
                   Delete
                 </button>

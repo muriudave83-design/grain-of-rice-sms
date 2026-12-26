@@ -174,37 +174,40 @@ export default function AdminSubjects() {
       {/* SEARCH */}
       <input
         type="text"
-        placeholder="Search subjects..."
+        aria-label="Search subjects"
+        placeholder="Search subjects"
         value={search}
         onChange={(e) => setSearch(e.target.value)}
-        className="border p-2 w-full mb-4"
+        className="field mb-4"
       />
 
       {/* CREATE */}
-      <form onSubmit={handleCreate} className="mb-6 space-y-2">
+      <form onSubmit={handleCreate} className="mb-6 grid items-end gap-3 rounded border bg-white p-4 sm:flex sm:flex-wrap">
+        <label className="field-label">Subject name
         <input
           type="text"
-          placeholder="Subject Name"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="border p-2 w-full"
+          className="field sm:w-64"
           required
         />
+        </label>
 
+        <label className="field-label">Short code
         <input
           type="text"
-          placeholder="Code"
           value={code}
           onChange={(e) => setCode(e.target.value)}
-          className="border p-2 w-full"
+          className="field sm:w-32"
           required
         />
+        </label>
 
         <button
           type="submit"
-          className="bg-black text-white px-4 py-2 rounded"
+          className="btn btn-main"
         >
-          Create Subject
+          Add subject
         </button>
       </form>
 
@@ -216,7 +219,7 @@ export default function AdminSubjects() {
           {subjects.map((s) => (
             <li
               key={s.id}
-              className="flex flex-col gap-3 border p-3 rounded sm:flex-row sm:items-center sm:justify-between"
+              className="flex flex-col gap-3 rounded border bg-white p-3 sm:flex-row sm:items-center sm:justify-between"
             >
               <div>
                 <div className="font-medium">{s.name}</div>
@@ -230,9 +233,9 @@ export default function AdminSubjects() {
                 {/* ASSIGN */}
                 <button
                   onClick={() => openAssignTeacher(s)}
-                  className="bg-gray-800 text-white px-3 py-1 text-sm rounded hover:bg-gray-700"
+                  className="btn btn-plain"
                 >
-                  Assign Teacher
+                  Assign teacher
                 </button>
 
                 {/* EDIT */}
@@ -242,7 +245,7 @@ export default function AdminSubjects() {
                     setEditName(s.name);
                     setEditCode(s.code || "");
                   }}
-                  className="bg-blue-600 text-white px-3 py-1 text-sm rounded"
+                  className="btn btn-plain"
                 >
                   Edit
                 </button>
@@ -250,7 +253,7 @@ export default function AdminSubjects() {
                 {/* ARCHIVE */}
                 <button
                   onClick={() => handleArchive(s.id)}
-                  className="bg-red-600 text-white px-3 py-1 text-sm rounded"
+                  className="btn btn-danger"
                 >
                   Archive
                 </button>
@@ -263,7 +266,7 @@ export default function AdminSubjects() {
       {assigningSubject && (
         <div className="fixed inset-0 z-50 overflow-y-auto bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="assign-teacher-title">
           <div className="mx-auto my-8 w-full max-w-lg rounded-lg bg-white p-5 shadow-xl sm:p-6">
-            <h2 id="assign-teacher-title" className="text-lg font-semibold">Assign Teacher</h2>
+            <h2 id="assign-teacher-title" className="text-lg font-semibold">Assign teacher</h2>
             <p className="mt-1 text-sm font-medium text-gray-700">{assigningSubject.name}</p>
 
             {assignmentLoading ? (
@@ -313,10 +316,10 @@ export default function AdminSubjects() {
                 {assignmentError && <p role="alert" className="rounded bg-red-50 p-3 text-sm text-red-700">{assignmentError}</p>}
 
                 <div className="flex flex-wrap justify-end gap-2 pt-2">
-                  <button type="button" onClick={closeAssignTeacher} disabled={assignmentSubmitting} className="rounded border px-4 py-2">Cancel</button>
+                  <button type="button" onClick={closeAssignTeacher} disabled={assignmentSubmitting} className="btn btn-plain">Cancel</button>
                   {assignmentClasses.length > 0 && (
-                    <button type="submit" disabled={!selectedClassId || !selectedTeacherId || assignmentSubmitting} className="rounded bg-gray-900 px-4 py-2 text-white disabled:cursor-not-allowed disabled:bg-gray-400">
-                      {assignmentSubmitting ? "Assigning…" : "Assign Teacher"}
+                    <button type="submit" disabled={!selectedClassId || !selectedTeacherId || assignmentSubmitting} className="btn btn-main">
+                      {assignmentSubmitting ? "Assigning…" : "Assign teacher"}
                     </button>
                   )}
                 </div>
@@ -328,39 +331,41 @@ export default function AdminSubjects() {
 
       {/* EDIT MODAL */}
       {editingSubject && (
-        <div className="fixed inset-0 bg-black bg-opacity-40 flex items-center justify-center z-50">
-          <div className="bg-white p-6 rounded w-96 space-y-4 shadow-lg">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-sm space-y-4 rounded bg-white p-5 shadow-lg">
             <h2 className="text-lg font-semibold">
-              Edit Subject
+              Edit subject
             </h2>
 
+            <label className="field-label">Subject name
             <input
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              className="border p-2 w-full"
-              placeholder="Subject Name"
+              className="field"
             />
+            </label>
 
+            <label className="field-label">Short code
             <input
               type="text"
               value={editCode}
               onChange={(e) => setEditCode(e.target.value)}
-              className="border p-2 w-full"
-              placeholder="Code"
+              className="field"
             />
+            </label>
 
             <div className="flex justify-end gap-2">
               <button
                 onClick={() => setEditingSubject(null)}
-                className="border px-4 py-2 rounded"
+                className="btn btn-plain"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleEdit}
-                className="bg-black text-white px-4 py-2 rounded"
+                className="btn btn-main"
               >
                 Save
               </button>

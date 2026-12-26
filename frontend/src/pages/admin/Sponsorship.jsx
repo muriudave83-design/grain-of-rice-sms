@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
+import { fullName, inWords } from "../../utils/adminDisplay";
 import { schoolIsLocked } from "../../utils/schoolLock";
 
 export default function Sponsorship() {
@@ -52,7 +53,7 @@ export default function Sponsorship() {
     }
 
     if (!studentId || !sponsorName) {
-      return alert("Fill all fields");
+      return alert("Choose a pupil and enter the sponsor name.");
     }
 
     try {
@@ -75,48 +76,53 @@ export default function Sponsorship() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <h1 className="text-xl font-bold">Sponsorship</h1>
+    <div className="space-y-6">
+      <h1 className="text-xl font-semibold">Sponsorship</h1>
 
       {/* FORM */}
-      <form onSubmit={handleAdd} className="flex flex-wrap gap-3 items-center">
+      <form onSubmit={handleAdd} className="grid items-end gap-3 sm:flex sm:flex-wrap">
+        <label className="field-label">Pupil
         <select
           value={studentId}
           onChange={(e) => setStudentId(e.target.value)}
-          className="border p-2 rounded"
+          className="field sm:w-64"
           disabled={isLocked}
         >
-          <option value="">Select Student</option>
+          <option value="">Choose a pupil</option>
           {students.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.firstName} ({s.admissionNo})
+              {fullName(s)} ({s.admissionNo})
             </option>
           ))}
         </select>
+        </label>
 
+        <label className="field-label">Sponsor name
         <input
           type="text"
-          placeholder="Sponsor Name"
           value={sponsorName}
           onChange={(e) => setSponsorName(e.target.value)}
-          className="border p-2 rounded"
+          className="field sm:w-56"
           disabled={isLocked}
         />
+        </label>
 
+        <label className="field-label">Type
         <select
           value={type}
           onChange={(e) => setType(e.target.value)}
-          className="border p-2 rounded"
+          className="field sm:w-32"
           disabled={isLocked}
         >
-          <option value="FULL">FULL</option>
-          <option value="HALF">HALF</option>
+          <option value="FULL">Full</option>
+          <option value="HALF">Half</option>
         </select>
+        </label>
 
         {isLocked ? (
           <span className="text-gray-400 px-4 py-2">Locked</span>
         ) : (
-          <button className="bg-blue-600 text-white px-4 py-2 rounded">
+          <button className="btn btn-main py-2">
             Add
           </button>
         )}
@@ -126,11 +132,11 @@ export default function Sponsorship() {
         <p className="text-gray-500">No sponsorship records found</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="border w-full rounded">
+          <table className="stack-table w-full rounded border bg-white">
             <thead className="bg-gray-100">
               <tr>
-                <th className="p-2 text-left">Student</th>
-                <th className="p-2 text-left">Admission No</th>
+                <th className="p-2 text-left">Pupil</th>
+                <th className="p-2 text-left">Admission number</th>
                 <th className="p-2 text-left">Sponsor</th>
                 <th className="p-2 text-left">Type</th>
                 <th className="p-2 text-left">Actions</th>
@@ -140,30 +146,32 @@ export default function Sponsorship() {
             <tbody>
               {data.map((s) => (
                 <tr key={s.id} className="border-t">
-                  <td className="p-2">{s.student?.firstName}</td>
+                  <td className="stack-title p-2">{fullName(s.student)}</td>
 
-                  <td className="p-2">{s.student?.admissionNo}</td>
+                  <td data-label="Admission no." className="p-2">{s.student?.admissionNo}</td>
 
-                  <td className="p-2">{s.sponsor?.name}</td>
+                  <td data-label="Sponsor" className="p-2">{s.sponsor?.name}</td>
 
                   {/* EDITABLE TYPE */}
-                  <td className="p-2">
+                  <td data-label="Type" className="p-2">
                     {editingId === s.id ? (
                       <select
+                        aria-label="Type of sponsorship"
                         value={editType}
                         onChange={(e) => setEditType(e.target.value)}
                         className="border p-1 rounded"
                         disabled={isLocked}
                       >
-                        <option value="FULL">FULL</option>
-                        <option value="HALF">HALF</option>
+                        <option value="FULL">Full</option>
+                        <option value="HALF">Half</option>
                       </select>
                     ) : (
-                      s.type
+                      inWords(s.type)
                     )}
                   </td>
 
-                  <td className="p-2 flex gap-2 flex-wrap">
+                  <td className="stack-actions p-2">
+                    <div className="flex flex-wrap gap-2">
                     {/* EDIT */}
                     {isLocked ? (
                       <span className="text-gray-400">Locked</span>
@@ -173,7 +181,7 @@ export default function Sponsorship() {
                           setEditingId(s.id);
                           setEditType(s.type);
                         }}
-                        className="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded"
+                        className="btn btn-plain"
                       >
                         Edit
                       </button>
@@ -197,15 +205,13 @@ export default function Sponsorship() {
                             alert("Update failed");
                           }
                         }}
-                        className="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded"
+                        className="btn btn-main"
                       >
                         Save
                       </button>
                     )}
                                         {/* DELETE */}
-                    {isLocked ? (
-                      <span className="text-gray-400">Locked</span>
-                    ) : (
+                    {!isLocked && (
                       <button
                         onClick={async () => {
                           if (!confirm("Delete sponsorship?")) return;
@@ -219,11 +225,12 @@ export default function Sponsorship() {
                             alert("Delete failed");
                           }
                         }}
-                        className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded"
+                        className="btn btn-danger"
                       >
                         Delete
                       </button>
                     )}
+                  </div>
                   </td>
                 </tr>
               ))}

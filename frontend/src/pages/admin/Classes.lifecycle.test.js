@@ -16,9 +16,9 @@ test("modal distinguishes blockers, deletable data and preserved master data", (
   assert.match(source, /BLOCKERS/);
   assert.match(source, /WILL DELETE/);
   assert.match(source, /WILL PRESERVE/);
-  assert.match(source, /Move .*student.*another class/);
+  assert.match(source, /Move .*pupil.*another class/);
 });
 
-test("archive confirmation explicitly preserves students and history", () => {
-  assert.match(source, /students and historical academic records will be preserved/);
+test("archive confirmation explicitly keeps pupils and history", () => {
+  assert.match(source, /pupils and past school records will be kept/);
 });

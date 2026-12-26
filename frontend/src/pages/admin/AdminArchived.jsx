@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import api from "../../services/apiClient";
+import { formatDate } from "../../utils/adminDisplay";
 import { useNavigate } from "react-router-dom";
 
 export default function AdminArchived() {
@@ -98,30 +99,30 @@ export default function AdminArchived() {
   };
 
   return (
-    <div className="p-6">
+    <div>
       <h1 className="text-xl font-semibold mb-4">
-        Archived Records
+        Archived
       </h1>
 
       {/* ✅ TABS */}
-      <div className="flex gap-3 mb-4">
+      <div className="mb-4 flex flex-wrap gap-2">
         <button
           onClick={() => setActiveTab("students")}
-          className={`px-3 py-1 rounded ${
+          className={`btn ${
             activeTab === "students"
-              ? "bg-blue-600 text-white"
-              : "bg-gray-200"
+              ? "btn-main"
+              : "btn-plain"
           }`}
         >
-          Students
+          Pupils
         </button>
 
         <button
           onClick={() => setActiveTab("teachers")}
-          className={`px-3 py-1 rounded ${
+          className={`btn ${
             activeTab === "teachers"
-              ? "bg-blue-600 text-white"
-              : "bg-gray-200"
+              ? "btn-main"
+              : "btn-plain"
           }`}
         >
           Teachers
@@ -129,10 +130,10 @@ export default function AdminArchived() {
 
         <button
           onClick={() => setActiveTab("parents")}
-          className={`px-3 py-1 rounded ${
+          className={`btn ${
             activeTab === "parents"
-              ? "bg-blue-600 text-white"
-              : "bg-gray-200"
+              ? "btn-main"
+              : "btn-plain"
           }`}
         >
           Parents
@@ -144,18 +145,18 @@ export default function AdminArchived() {
       =============================== */}
       {activeTab === "students" && (
         <div>
-        <h2 className="font-semibold">Archived Students</h2>
-        <p className="text-sm text-gray-500 mb-3">Permanent records for former students.</p>
-        <input className="border rounded px-3 py-2 mb-3 w-full max-w-md" placeholder="Search name or admission number" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <h2 className="font-semibold">Archived pupils</h2>
+        <p className="text-sm text-gray-500 mb-3">Records of pupils who have left are kept here.</p>
+        <input className="field mb-3 max-w-md" aria-label="Search archived pupils" placeholder="Search name or admission number" value={search} onChange={(e) => setSearch(e.target.value)} />
         <div className="bg-white border rounded-lg overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="stack-table w-full text-sm">
             <thead className="bg-gray-100 text-left">
               <tr>
                 <th className="p-3">Name</th>
-                <th className="p-3">Admission No</th>
-                <th className="p-3">Last Class</th>
+                <th className="p-3">Admission number</th>
+                <th className="p-3">Last class</th>
                 <th className="p-3">Status</th>
-                <th className="p-3">Archived Date</th>
+                <th className="p-3">Archived on</th>
                 <th className="p-3">Actions</th>
               </tr>
             </thead>
@@ -163,25 +164,27 @@ export default function AdminArchived() {
             <tbody>
               {students.map((s) => (
                 <tr key={s.id} className="border-t">
-                  <td className="p-3">{s.name}</td>
-                  <td className="p-3">{s.admissionNo}</td>
-                  <td className="p-3">
+                  <td className="stack-title p-3">{s.name}</td>
+                  <td data-label="Admission no." className="p-3">{s.admissionNo}</td>
+                  <td data-label="Last class" className="p-3">
                     {s.className || "—"}
                   </td>
-                  <td className="p-3"><span className="rounded-full bg-amber-100 text-amber-800 px-2 py-1">Former Student</span></td>
-                  <td className="p-3">{s.archivedAt ? new Date(s.archivedAt).toLocaleDateString() : "Not recorded"}</td>
+                  <td data-label="Status" className="p-3"><span className="rounded-full bg-amber-100 text-amber-800 px-2 py-1">Former pupil</span></td>
+                  <td data-label="Archived on" className="p-3">{formatDate(s.archivedAt)}</td>
 
-                  <td className="p-3">
-                    <button onClick={() => navigate(`/dashboard/admin/archived/students/${s.id}`)} className="px-3 py-1 text-xs bg-blue-700 text-white rounded hover:bg-blue-800 mr-2">View Record</button>
-                    <select aria-label={`Restore class for ${s.name}`} className="border rounded px-2 py-1 text-xs mr-2" value={restoreClass[s.id] || ""} onChange={(e) => setRestoreClass((old) => ({ ...old, [s.id]: e.target.value }))}><option value="">Select active class…</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
+                  <td className="stack-actions p-3">
+                    <div className="flex flex-wrap items-center gap-2">
+                    <button onClick={() => navigate(`/dashboard/admin/archived/students/${s.id}`)} className="btn btn-plain">View record</button>
+                    <select aria-label={`Restore class for ${s.name}`} className="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm" value={restoreClass[s.id] || ""} onChange={(e) => setRestoreClass((old) => ({ ...old, [s.id]: e.target.value }))}><option value="">Choose a class to return to…</option>{classes.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
                     <button
                       onClick={() =>
                         handleRestoreStudent(s)
                       }
-                      className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                      className="btn btn-plain"
                     >
                       Restore
                     </button>
+                  </div>
                   </td>
                 </tr>
               ))}
@@ -190,7 +193,7 @@ export default function AdminArchived() {
 
           {students.length === 0 && (
             <div className="p-4 text-sm text-gray-500">
-              No archived students found.
+              No archived pupils found.
             </div>
           )}
         </div></div>
@@ -201,7 +204,7 @@ export default function AdminArchived() {
       =============================== */}
       {activeTab === "teachers" && (
         <div className="bg-white border rounded-lg overflow-hidden">
-          <table className="w-full text-sm">
+          <table className="stack-table w-full text-sm">
             <thead className="bg-gray-100 text-left">
               <tr>
                 <th className="p-3">Name</th>
@@ -213,14 +216,14 @@ export default function AdminArchived() {
             <tbody>
               {archivedTeachers.map((t) => (
                 <tr key={t.id} className="border-t">
-                  <td className="p-3">{t.name}</td>
-                  <td className="p-3">{t.email}</td>
-                  <td className="p-3">
+                  <td className="stack-title p-3">{t.name}</td>
+                  <td data-label="Email" className="p-3">{t.email}</td>
+                  <td className="stack-actions p-3">
                     <button
                       onClick={() =>
                         handleRestoreTeacher(t.id)
                       }
-                      className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                      className="btn btn-plain"
                     >
                       Restore
                     </button>
@@ -243,7 +246,7 @@ export default function AdminArchived() {
       =============================== */}
       {activeTab === "parents" && (
         <div className="bg-white border rounded-lg overflow-hidden">
-          <table className="w-full text-sm">
+          <table className="stack-table w-full text-sm">
             <thead className="bg-gray-100 text-left">
               <tr>
                 <th className="p-3">Name</th>
@@ -255,14 +258,14 @@ export default function AdminArchived() {
             <tbody>
               {archivedParents.map((p) => (
                 <tr key={p.id} className="border-t">
-                  <td className="p-3">{p.name}</td>
-                  <td className="p-3">{p.email || p.phone || "—"}</td>
-                  <td className="p-3">
+                  <td className="stack-title p-3">{p.name}</td>
+                  <td data-label="Contact" className="p-3">{p.email || p.phone || "—"}</td>
+                  <td className="stack-actions p-3">
                     <button
                       onClick={() =>
                         handleRestoreParent(p.id)
                       }
-                      className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                      className="btn btn-plain"
                     >
                       Restore
                     </button>

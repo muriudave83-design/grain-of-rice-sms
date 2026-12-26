@@ -8,8 +8,8 @@ const source = fs.readFileSync(path.resolve(process.cwd(), "src/pages/admin/Admi
 test("administrator handover UI uses authenticated application endpoints", () => {
   assert.match(source, /apiClient\.post\("\/admin\/teacher-subject-handovers"/);
   assert.match(source, /teacher-subject-handovers\/\$\{handover\.id\}\/revoke/);
-  assert.match(source, /Original teacher assignment/);
-  assert.match(source, /Permitted term/);
+  assert.match(source, /Choose the earlier teacher/);
+  assert.match(source, /value=\{handoverForm\.termId\}/);
   assert.match(source, /Create this exact handover/);
   assert.match(source, /No other class, subject, or term will be authorized/);
 });

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
+import { fullName } from "../../utils/adminDisplay";
 import { schoolIsLocked } from "../../utils/schoolLock";
 
 export default function Fees() {
@@ -75,42 +76,45 @@ export default function Fees() {
   };
 
   return (
-    <div className="p-6 space-y-6">
-      <h1 className="text-2xl font-bold">Fees Management</h1>
+    <div className="space-y-6">
+      <h1 className="text-xl font-semibold">Fees</h1>
 
       {/* CREATE FEE */}
       <form
         onSubmit={handleCreate}
-        className="flex flex-wrap gap-3 items-center"
+        className="grid items-end gap-3 sm:flex sm:flex-wrap"
       >
+        <label className="field-label">Pupil
         <select
           value={studentId}
           onChange={(e) => setStudentId(e.target.value)}
-          className="border p-2 rounded w-64"
+          className="field sm:w-64"
           disabled={isLocked}
         >
-          <option value="">Select Student</option>
+          <option value="">Choose a pupil</option>
           {students.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.firstName} ({s.admissionNo})
+              {fullName(s)} ({s.admissionNo})
             </option>
           ))}
         </select>
+        </label>
 
+        <label className="field-label">Total fee
         <input
           type="number"
-          placeholder="Total Fee"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          className="border p-2 rounded w-40"
+          className="field sm:w-40"
           disabled={isLocked}
         />
+        </label>
 
         {isLocked ? (
           <span className="text-gray-400 px-4 py-2">Locked</span>
         ) : (
-          <button className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">
-            Add Fee
+          <button className="btn btn-main py-2">
+            Add fee
           </button>
         )}
       </form>
@@ -119,10 +123,10 @@ export default function Fees() {
         <p className="text-gray-500">No fees found</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full border rounded">
+          <table className="stack-table w-full rounded border bg-white">
             <thead className="bg-gray-100">
               <tr>
-                <th className="p-2 text-left">Student</th>
+                <th className="p-2 text-left">Pupil</th>
                 <th className="p-2 text-left">Total</th>
                 <th className="p-2 text-left">Paid</th>
                 <th className="p-2 text-left">Balance</th>
@@ -133,15 +137,16 @@ export default function Fees() {
             <tbody>
               {fees.map((f) => (
                 <tr key={f.id} className="border-t">
-                  <td className="p-2">
-                    {f.student?.firstName} ({f.student?.admissionNo})
+                  <td className="stack-title p-2">
+                    {fullName(f.student)} ({f.student?.admissionNo})
                   </td>
 
                   {/* EDITABLE AMOUNT */}
-                  <td className="p-2">
+                  <td data-label="Total" className="p-2">
                     {editingId === f.id ? (
                       <input
                         type="number"
+                        aria-label="Total fee"
                         value={editAmount}
                         onChange={(e) => setEditAmount(e.target.value)}
                         className="border p-1 w-20 rounded"
@@ -152,13 +157,14 @@ export default function Fees() {
                     )}
                   </td>
 
-                  <td className="p-2">{f.paid}</td>
+                  <td data-label="Paid" className="p-2">{f.paid}</td>
 
-                  <td className="p-2 font-medium">
+                  <td data-label="Balance" className="p-2 font-medium">
                     {Math.round((f.amount - f.paid) * 100) / 100}
                   </td>
 
-                  <td className="p-2 flex gap-2 flex-wrap">
+                  <td className="stack-actions p-2">
+                    <div className="flex flex-wrap gap-2">
                     {/* EDIT */}
                     {isLocked ? (
                       <span className="text-gray-400">Locked</span>
@@ -168,7 +174,7 @@ export default function Fees() {
                           setEditingId(f.id);
                           setEditAmount(f.amount);
                         }}
-                        className="bg-blue-500 hover:bg-blue-600 text-white px-2 py-1 rounded"
+                        className="btn btn-plain"
                       >
                         Edit
                       </button>
@@ -192,18 +198,17 @@ export default function Fees() {
                             alert(err?.message || "Update failed");
                           }
                         }}
-                        className="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded"
+                        className="btn btn-main"
                       >
                         Save
                       </button>
                     )}
                                         {/* PAY */}
-                    {isLocked ? (
-                      <span className="text-gray-400">Locked</span>
-                    ) : payingId === f.id ? (
+                    {isLocked ? null : payingId === f.id ? (
                       <div className="flex gap-2 items-center">
                         <input
                           type="number"
+                          aria-label="Amount paid"
                           value={payAmount}
                           onChange={(e) => setPayAmount(e.target.value)}
                           className="border p-1 w-20 rounded"
@@ -226,7 +231,7 @@ export default function Fees() {
                               alert(err?.message || "Payment failed");
                             }
                           }}
-                          className="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded"
+                          className="btn btn-main"
                         >
                           Save
                         </button>
@@ -234,16 +239,14 @@ export default function Fees() {
                     ) : (
                       <button
                         onClick={() => setPayingId(f.id)}
-                        className="bg-green-600 hover:bg-green-700 text-white px-3 py-1 rounded"
+                        className="btn btn-plain"
                       >
                         Pay
                       </button>
                     )}
 
                     {/* DELETE */}
-                    {isLocked ? (
-                      <span className="text-gray-400">Locked</span>
-                    ) : (
+                    {!isLocked && (
                       <button
                         onClick={async () => {
                           if (!confirm("Delete this fee?")) return;
@@ -257,11 +260,12 @@ export default function Fees() {
                             alert(err?.message || "Delete failed");
                           }
                         }}
-                        className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded"
+                        className="btn btn-danger"
                       >
                         Delete
                       </button>
                     )}
+                  </div>
                   </td>
                 </tr>
               ))}

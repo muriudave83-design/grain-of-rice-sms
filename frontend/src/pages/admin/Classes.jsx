@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import apiClient from "../../services/apiClient";
+import { formatDate } from "../../utils/adminDisplay";
 
 export default function Classes() {
   const [classes, setClasses] = useState([]);
@@ -156,7 +157,7 @@ export default function Classes() {
   // Archive class
   // -----------------------------
   const handleArchive = async (cls) => {
-    if (!window.confirm("Archive this class?\n\nThe class will be removed from active school workflows, but students and historical academic records will be preserved."))
+    if (!window.confirm("Archive this class?\n\nThe class will no longer appear in the class lists. Its pupils and past school records will be kept, and you can restore it."))
       return;
         try {
       await apiClient.patch(
@@ -192,7 +193,7 @@ export default function Classes() {
   // -----------------------------
   return (
     <div className="space-y-6">
-      <h1 className="text-2xl font-semibold">
+      <h1 className="text-xl font-semibold">
         Classes
       </h1>
 
@@ -202,25 +203,27 @@ export default function Classes() {
         className="bg-white border rounded-lg p-4 space-y-3 max-w-md"
       >
         <h2 className="font-medium text-gray-900">
-          Create Class
+          Add class
         </h2>
 
+        <label className="field-label">Class name
         <input
           type="text"
-          placeholder="e.g. Grade 1 A"
+          placeholder="Such as Grade 1 A"
           value={name}
           onChange={(e) => setName(e.target.value)}
           required
-          className="w-full border rounded px-3 py-2"
+          className="field"
         />
+        </label>
 
         <button
           disabled={submitting}
-          className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded"
+          className="btn btn-main"
         >
           {submitting
-            ? "Creating..."
-            : "Create Class"}
+            ? "Saving..."
+            : "Add class"}
         </button>
 
         {error && (
@@ -233,20 +236,20 @@ export default function Classes() {
       {/* Classes List */}
       <div className="bg-white border rounded-lg p-4">
         {/* ✅ Toggle Header */}
-        <div className="flex items-center justify-between mb-3">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-medium text-gray-900">
-            Existing Classes
+            All classes
           </h2>
 
           <button
             onClick={() =>
               setShowArchived((prev) => !prev)
             }
-            className="text-xs px-3 py-1 rounded border"
+            className="btn btn-plain"
           >
             {showArchived
-              ? "Hide Archived"
-              : "View Archived"}
+              ? "Hide archived classes"
+              : "Show archived classes"}
           </button>
         </div>
 
@@ -259,7 +262,7 @@ export default function Classes() {
             No classes created yet.
           </p>
         ) : (
-          <table className="w-full text-sm border-collapse">
+          <table className="stack-table w-full border-collapse text-sm">
             <thead>
               <tr className="border-b">
                 <th className="text-left py-2">
@@ -267,11 +270,11 @@ export default function Classes() {
                 </th>
 
                 <th className="text-left py-2">
-                  Created
+                  Added
                 </th>
 
                 <th className="text-left py-2">
-                  Students
+                  Pupils
                 </th>
 
                 <th className="text-left py-2">
@@ -286,7 +289,7 @@ export default function Classes() {
                   key={cls.id}
                   className="border-b last:border-0"
                 >
-                  <td className="py-2">
+                  <td className="stack-title py-2">
                     {cls.name}
 
                     {cls.isArchived && (
@@ -295,30 +298,24 @@ export default function Classes() {
                       </span>
                     )}
                   </td>
-                                    <td className="py-2 text-gray-500">
-                    {new Date(
-                      cls.createdAt
-                    ).toLocaleDateString()}
-                  </td>
+                                    <td data-label="Added" className="py-2 text-gray-500">{formatDate(cls.createdAt)}</td>
 
-                  <td className="py-2">
-                    {cls.studentCount} students
-                    <br />
-
+                  <td data-label="Pupils" className="py-2">
                     <Link
                       to={`/dashboard/admin/classes/${cls.id}/students`}
-                      className="text-yellow-500 underline text-xs"
+                      className="text-blue-700 underline"
                     >
-                      View
+                      {cls.studentCount} {cls.studentCount === 1 ? "pupil" : "pupils"}
                     </Link>
                   </td>
 
-                  <td className="py-2 space-x-2">
+                  <td className="stack-actions py-2">
+                    <div className="flex flex-wrap gap-2">
                     <button
                       onClick={() =>
                         openEditModal(cls)
                       }
-                      className="text-xs bg-blue-600 hover:bg-blue-700 text-white px-2 py-1 rounded"
+                      className="btn btn-plain"
                     >
                       Edit
                     </button>
@@ -326,7 +323,7 @@ export default function Classes() {
                     {cls.isArchived ? (
                       <button
                         onClick={() => handleRestore(cls)}
-                        className="text-xs bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded"
+                        className="btn btn-plain"
                       >
                         Restore
                       </button>
@@ -335,7 +332,7 @@ export default function Classes() {
                         onClick={() =>
                           handleArchive(cls)
                         }
-                        className="text-xs bg-yellow-600 hover:bg-yellow-700 text-white px-2 py-1 rounded"
+                        className="btn btn-danger"
                       >
                         Archive
                       </button>
@@ -345,10 +342,11 @@ export default function Classes() {
                       onClick={() =>
                         openDeleteModal(cls)
                       }
-                      className="text-xs bg-red-600 hover:bg-red-700 text-white px-2 py-1 rounded"
+                      className="btn btn-danger"
                     >
-                      Delete Class Data
+                      Delete class and data
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))}
@@ -365,8 +363,8 @@ export default function Classes() {
             {deleteLoading && !deletePreview ? <p className="py-8 text-center text-sm">Loading dependency preview…</p> : deletePreview && (
               <div className="mt-5 space-y-4 text-sm">
                 <section><h3 className="font-semibold">BLOCKERS</h3><ul className="mt-1 list-disc pl-5">
-                  {deletePreview.blockers.activeStudents > 0 && <li>This class still has {deletePreview.blockers.activeStudents} active student{deletePreview.blockers.activeStudents === 1 ? "" : "s"}. Move {deletePreview.blockers.activeStudents === 1 ? "the student" : "them"} to another class before deleting this class.</li>}
-                  {deletePreview.blockers.archivedStudents > 0 && <li>{deletePreview.blockers.archivedStudents} archived student record{deletePreview.blockers.archivedStudents === 1 ? " remains" : "s remain"} attached and must be reassigned.</li>}
+                  {deletePreview.blockers.activeStudents > 0 && <li>This class still has {deletePreview.blockers.activeStudents} active pupil{deletePreview.blockers.activeStudents === 1 ? "" : "s"}. Move {deletePreview.blockers.activeStudents === 1 ? "the pupil" : "them"} to another class before deleting this class.</li>}
+                  {deletePreview.blockers.archivedStudents > 0 && <li>{deletePreview.blockers.archivedStudents} archived pupil record{deletePreview.blockers.archivedStudents === 1 ? " remains" : "s remain"} attached and must be reassigned.</li>}
                   {deletePreview.blockers.activeTeacherAssignments > 0 && <li>End active teacher assignments before deleting this class.</li>}
                   {deletePreview.blockers.historicalTeacherAssignments > 0 && <li>Historical teacher assignment ownership remains; permanent deletion is unsafe.</li>}
                   {deletePreview.allowDelete && <li>None</li>}
@@ -389,33 +387,35 @@ export default function Classes() {
 
       {/* EDIT MODAL */}
       {editingClass && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="bg-white p-6 rounded-lg w-full max-w-md space-y-4">
             <h2 className="text-lg font-semibold">
-              Edit Class
+              Edit class
             </h2>
 
+            <label className="field-label">Class name
             <input
               value={editName}
               onChange={(e) =>
                 setEditName(e.target.value)
               }
-              className="w-full border px-3 py-2 rounded"
+              className="field"
             />
+            </label>
 
             <div className="flex justify-end gap-2">
               <button
                 onClick={() =>
                   setEditingClass(null)
                 }
-                className="px-3 py-1 text-sm border rounded"
+                className="btn btn-plain"
               >
                 Cancel
               </button>
 
               <button
                 onClick={handleSaveEdit}
-                className="px-3 py-1 text-sm bg-blue-600 text-white rounded"
+                className="btn btn-main"
               >
                 Save
               </button>

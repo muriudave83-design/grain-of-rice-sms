@@ -33,7 +33,7 @@ export default function ParentsPanel({
       />
 
       <div className="overflow-x-auto bg-white rounded border border-gray-200 mt-4">
-        <table className="w-full text-left">
+        <table className="stack-table w-full text-left">
           <thead className="bg-gray-100 text-gray-600 text-xs uppercase">
             <tr>
               <th className="px-4 py-3">Name</th>
@@ -62,15 +62,15 @@ export default function ParentsPanel({
                     key={parent.id}
                     className="border-t border-gray-200 hover:bg-gray-50 transition"
                   >
-                    <td className="px-4 py-3 text-gray-800">
+                    <td className="stack-title px-4 py-3 text-gray-800">
                       {parent.name || "—"}
                     </td>
 
-                    <td className="px-4 py-3 text-gray-800">
+                    <td data-label="Email" className="px-4 py-3 text-gray-800">
                       {parent.email || "—"}
                     </td>
 
-                    <td className="px-4 py-3">
+                    <td data-label="Status" className="px-4 py-3">
                       {isActive ? (
                         <span className="text-sm text-green-600">
                           Active
@@ -82,11 +82,12 @@ export default function ParentsPanel({
                       )}
                     </td>
 
-                    <td className="px-4 py-3 flex gap-2">
+                    <td className="stack-actions px-4 py-3">
+                    <div className="flex flex-wrap gap-2">
                       {/* Edit */}
                       <button
                         onClick={() => onEdit(parent)}
-                        className="px-3 py-1 text-xs bg-blue-500 text-white rounded hover:bg-blue-600"
+                        className="btn btn-plain"
                       >
                         Edit
                       </button>
@@ -95,14 +96,14 @@ export default function ParentsPanel({
                       {isActive ? (
                         <button
                           onClick={() => onArchive(parent.id)}
-                          className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
+                          className="btn btn-danger"
                         >
                           Archive
                         </button>
                       ) : (
                         <button
                           onClick={() => onRestore(parent.id)}
-                          className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                          className="btn btn-plain"
                         >
                           Restore
                         </button>
@@ -111,10 +112,11 @@ export default function ParentsPanel({
                       {/* Reset Password */}
                       <button
                         onClick={() => onReset(parent)}
-                        className="px-3 py-1 text-xs bg-orange-500 text-white rounded hover:bg-orange-600"
+                        className="btn btn-plain"
                       >
-                        Reset
+                        Reset password
                       </button>
+                      </div>
                     </td>
                   </tr>
                 );

@@ -109,7 +109,7 @@ export default function AdminTeacherSubjectAssignments() {
   }
 
   async function revokeHandover(handover) {
-    if (!confirm(`Revoke ${handover.replacementTeacher?.name}'s handover access for ${handover.class?.name} ${handover.subject?.name}?`)) return;
+    if (!confirm(`End ${handover.replacementTeacher?.name}'s handover access for ${handover.class?.name} ${handover.subject?.name}?`)) return;
     try {
       await apiClient.post(`/admin/teacher-subject-handovers/${handover.id}/revoke`);
       await fetchData();
@@ -188,49 +188,45 @@ export default function AdminTeacherSubjectAssignments() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">
-        Teacher Subject Assignments
+        Teacher Assignments
       </h1>
 
       <form
         onSubmit={submitAssignment}
         className="bg-white border rounded p-4 space-y-4"
       >
-        <div className="grid grid-cols-3 gap-4">
+        <div className="grid gap-3 sm:grid-cols-3 sm:gap-4">
           {/* Teacher */}
+          <label className="field-label">Teacher
           <select
             required
-            className="p-2 border rounded"
+            className="field"
             value={form.teacherId}
             onChange={(e) =>
               setForm({ ...form, teacherId: e.target.value })
             }
           >
-            <option value="">Select teacher</option>
+            <option value="">Choose a teacher</option>
 
             {teachers.map((t) => (
               <option key={t.id} value={t.id}>
-                {t.name} —{" "}
-                {t.startDate
-                  ? new Date(t.startDate).toLocaleDateString()
-                  : "No start"}{" "}
-                to{" "}
-                {t.endDate
-                  ? new Date(t.endDate).toLocaleDateString()
-                  : "No end"}
+                {t.name}
               </option>
             ))}
           </select>
+          </label>
 
           {/* Class */}
+          <label className="field-label">Class
           <select
             required
-            className="p-2 border rounded"
+            className="field"
             value={form.classId}
             onChange={(e) =>
               setForm({ ...form, classId: e.target.value, subjectId: "" })
             }
           >
-            <option value="">Select Grade</option>
+            <option value="">Choose a class</option>
 
             {classes.map((c) => (
               <option key={c.id} value={c.id}>
@@ -238,11 +234,13 @@ export default function AdminTeacherSubjectAssignments() {
               </option>
             ))}
           </select>
+          </label>
 
           {/* Subject */}
+          <label className="field-label">Subject
           <select
             required
-            className="p-2 border rounded"
+            className="field"
             value={form.subjectId}
             disabled={!form.classId || subjectsLoading || classSubjects.length === 0}
             onChange={(e) =>
@@ -251,14 +249,14 @@ export default function AdminTeacherSubjectAssignments() {
           >
             <option value="">
               {!form.classId
-                ? "Select class first"
+                ? "Choose a class first"
                 : subjectsLoading
                   ? "Loading subjects…"
                   : subjectsError
                     ? "Unable to load subjects"
                     : classSubjects.length === 0
-                      ? "No subjects configured for this class"
-                      : "Select subject"}
+                      ? "This class has no subjects"
+                      : "Choose a subject"}
             </option>
 
             {classSubjects.map((entry) => entry.subject).map((s) => (
@@ -267,6 +265,7 @@ export default function AdminTeacherSubjectAssignments() {
               </option>
             ))}
           </select>
+          </label>
         </div>
 
         {subjectsError && (
@@ -274,14 +273,14 @@ export default function AdminTeacherSubjectAssignments() {
         )}
         {form.classId && !subjectsLoading && !subjectsError && classSubjects.length === 0 && (
           <p className="text-sm text-amber-700">
-            No subjects are configured for this class. Configure them in Class Subject Assignment first.
+            This class has no subjects yet. Add them on the Class Subject Assignment page first.
           </p>
         )}
 
         {/* Duplicate warning */}
         {duplicateAssignment && (
           <p className="text-red-600 text-sm">
-            This teacher is already assigned to that subject and grade.
+            This teacher already has that subject in that class.
           </p>
         )}
 
@@ -289,11 +288,7 @@ export default function AdminTeacherSubjectAssignments() {
           <button
             type="submit"
             disabled={duplicateAssignment}
-            className={`px-4 py-2 text-white rounded text-sm ${
-              duplicateAssignment
-                ? "bg-gray-400 cursor-not-allowed"
-                : "bg-blue-600"
-            }`}
+            className="btn btn-main"
           >
             Assign
           </button>
@@ -302,29 +297,37 @@ export default function AdminTeacherSubjectAssignments() {
 
       <section className="bg-white border rounded p-4 space-y-4">
         <div>
-          <h2 className="font-semibold">Gradebook handovers</h2>
-          <p className="text-sm text-gray-600">Grant term-specific access to an earlier teacher's assignments. Ownership and marks remain unchanged.</p>
+          <h2 className="font-semibold">Hand a gradebook to another teacher</h2>
+          <p className="text-sm text-gray-600">This lets the new teacher open an earlier teacher's assignments for one term. The marks stay as they are.</p>
         </div>
-        <form onSubmit={createHandover} className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <select required className="p-2 border rounded" value={handoverForm.originalTeacherSubjectId} onChange={(event) => setHandoverForm({ ...handoverForm, originalTeacherSubjectId: event.target.value, replacementTeacherSubjectId: "", termId: "" })}>
-            <option value="">Original teacher assignment</option>
+        <form onSubmit={createHandover} className="grid items-end gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <label className="field-label">Earlier teacher and class
+          <select required className="field" value={handoverForm.originalTeacherSubjectId} onChange={(event) => setHandoverForm({ ...handoverForm, originalTeacherSubjectId: event.target.value, replacementTeacherSubjectId: "", termId: "" })}>
+            <option value="">Choose the earlier teacher</option>
             {handoverAssignments.map((item) => <option key={item.id} value={item.id}>{item.teacher?.name} — {item.class?.name} — {item.subject?.name}</option>)}
           </select>
-          <select required className="p-2 border rounded" value={handoverForm.replacementTeacherSubjectId} disabled={!originalHandoverAssignment} onChange={(event) => setHandoverForm({ ...handoverForm, replacementTeacherSubjectId: event.target.value })}>
-            <option value="">Replacement teacher</option>
+          </label>
+          <label className="field-label">New teacher
+          <select required className="field" value={handoverForm.replacementTeacherSubjectId} disabled={!originalHandoverAssignment} onChange={(event) => setHandoverForm({ ...handoverForm, replacementTeacherSubjectId: event.target.value })}>
+            <option value="">Choose the new teacher</option>
             {replacementHandoverAssignments.map((item) => <option key={item.id} value={item.id}>{item.teacher?.name}</option>)}
           </select>
-          <select required className="p-2 border rounded" value={handoverForm.termId} disabled={!originalHandoverAssignment} onChange={(event) => setHandoverForm({ ...handoverForm, termId: event.target.value })}>
-            <option value="">Permitted term</option>
+          </label>
+          <label className="field-label">Term
+          <select required className="field" value={handoverForm.termId} disabled={!originalHandoverAssignment} onChange={(event) => setHandoverForm({ ...handoverForm, termId: event.target.value })}>
+            <option value="">Choose a term</option>
             {handoverTerms.map((item) => <option key={item.id} value={item.id}>{item.name} {item.academicYear}</option>)}
           </select>
-          <button className="px-4 py-2 rounded bg-blue-600 text-white" type="submit">Create handover</button>
+          </label>
+          <label className="field-label sm:col-span-2 xl:col-span-3">Note (optional)
+          <input className="field" value={handoverForm.note} onChange={(event) => setHandoverForm({ ...handoverForm, note: event.target.value })} />
+          </label>
+          <button className="btn btn-main py-2" type="submit">Hand over</button>
         </form>
-        <input className="w-full p-2 border rounded" placeholder="Administrative note (optional)" value={handoverForm.note} onChange={(event) => setHandoverForm({ ...handoverForm, note: event.target.value })} />
         <div className="space-y-2">
-          {handovers.map((item) => <div key={item.id} className="flex items-center justify-between border-t pt-2 text-sm">
-            <span>{item.originalTeacher?.name} → {item.replacementTeacher?.name} · {item.class?.name} · {item.subject?.name} · {item.term?.name} {item.term?.academicYear} · {item.isActive ? "Active" : "Revoked"}</span>
-            {item.isActive && <button className="text-red-600" onClick={() => revokeHandover(item)}>Revoke</button>}
+          {handovers.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
+            <span>From {item.originalTeacher?.name} to {item.replacementTeacher?.name} · {item.class?.name} · {item.subject?.name} · {item.term?.name} {item.term?.academicYear} · {item.isActive ? "Active" : "Ended"}</span>
+            {item.isActive && <button className="btn btn-danger" onClick={() => revokeHandover(item)}>End handover</button>}
           </div>)}
         </div>
       </section>
@@ -332,19 +335,19 @@ export default function AdminTeacherSubjectAssignments() {
       <div className="flex justify-end">
         <label className="flex items-center gap-2 text-sm text-gray-700">
           <input type="checkbox" checked={showInactive} onChange={(event) => setShowInactive(event.target.checked)} />
-          Show inactive assignments
+          Show ended assignments
         </label>
       </div>
 
       <div className="bg-white border rounded overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="stack-table w-full text-sm">
           <thead className="bg-gray-50">
             <tr>
               <th className="p-3 text-left">Teacher</th>
               <th className="p-3 text-left">Subject</th>
-              <th className="p-3 text-left">Grade</th>
+              <th className="p-3 text-left">Class</th>
               <th className="p-3 text-left">Status</th>
-              <th className="p-3 w-24"></th>
+              <th className="p-3 text-right">Actions</th>
             </tr>
           </thead>
 
@@ -364,29 +367,29 @@ export default function AdminTeacherSubjectAssignments() {
             ) : (
               assignments.map((a) => (
                 <tr key={a.id} className="border-t">
-                  <td className="p-3">
+                  <td className="stack-title p-3">
                     {a?.teacher?.name || "—"}
                   </td>
 
-                  <td className="p-3">
+                  <td data-label="Subject" className="p-3">
                     {a?.subject?.name || "—"}
                   </td>
 
-                  <td className="p-3">
+                  <td data-label="Class" className="p-3">
                     {a?.class?.name || "—"}
                   </td>
 
-                  <td className="p-3">
+                  <td data-label="Status" className="p-3">
                     <span className={`rounded-full px-2 py-1 text-xs font-medium ${a.isActive ? "bg-green-100 text-green-700" : "bg-gray-200 text-gray-700"}`}>
-                      {a.isActive ? "Active" : "Inactive"}
+                      {a.isActive ? "Active" : "Ended"}
                     </span>
                   </td>
 
-                  <td className="p-3 text-right">
+                  <td className="stack-actions p-3 text-right">
                     {a.isActive ? (
-                      <button onClick={() => endAssignment(a)} className="text-red-600 text-xs">End Assignment</button>
+                      <button onClick={() => endAssignment(a)} className="btn btn-danger">End assignment</button>
                     ) : (
-                      <button onClick={() => reactivateAssignment(a)} className="text-blue-600 text-xs">Reactivate</button>
+                      <button onClick={() => reactivateAssignment(a)} className="btn btn-plain">Start again</button>
                     )}
                   </td>
                 </tr>
