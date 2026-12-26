@@ -45,14 +45,14 @@ export function Terms({ terms, currentYear, folds, busy, act }) {
   const [older, setOlder] = useState(false);
   const recent = (term) => !currentYear || term.academicYear >= String(Number(currentYear) - 1);
   const shown = terms.filter((term) => older || recent(term));
-  const first = terms.find((term) => term.prepared > 0 && term.academicYear === currentYear);
+  const first = terms.find((term) => term.prepared > 0 && (!currentYear || term.academicYear === currentYear));
   return (
     <Section id="terms" icon={DoorOpen} title="Open and close terms" folds={folds} intro="Opening lets teachers enter work. Closing makes a term read-only. Unfinished work never stops you from opening the next term.">
       <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200">
         {shown.map((term) => {
           const key = `${term.name} ${term.academicYear}`;
           const body = { academicYear: term.academicYear, name: term.name };
-          const early = term.academicYear > (currentYear ?? "");
+          const early = Boolean(currentYear) && term.academicYear > currentYear;
           const opening = term.prepared > 0 && !early && (term === first || asked?.key === key);
           const send = (open, confirmation) => act(async () => {
             const { data } = await api.post(`${BASE}/term/${open ? "open" : "close"}`, { ...body, confirmation });

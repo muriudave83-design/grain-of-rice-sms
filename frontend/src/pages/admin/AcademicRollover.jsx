@@ -171,10 +171,10 @@ export default function AcademicRollover() {
             <p className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">{from ?? "No year yet"}{to && <><ArrowRight className="h-7 w-7 text-blue-300" aria-label="to" />{to}</>}</p>
             <p className="mt-2 max-w-xl text-sm text-blue-100">The school is working in {currentYear ?? "no year yet"}. Marks, registers and report cards of earlier years always stay where they are.</p>
           </div>
-          {next && <button type="button" onClick={() => goTo(now.key)} className="flex w-full items-center justify-between gap-4 rounded-xl bg-white px-4 py-3 text-left text-blue-900 shadow-sm transition hover:bg-blue-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40 sm:w-auto sm:max-w-xs">
+          {to && next && <button type="button" onClick={() => goTo(now.key)} className="flex w-full items-center justify-between gap-4 rounded-xl bg-white px-4 py-3 text-left text-blue-900 shadow-sm transition hover:bg-blue-50 focus:outline-none focus-visible:ring-4 focus-visible:ring-white/40 sm:w-auto sm:max-w-xs">
             <span><span className="block text-xs font-medium text-blue-700">Your next step</span><span className="block text-sm font-semibold">{next}</span></span><ArrowRight className="h-5 w-5 shrink-0" aria-hidden="true" /></button>}
         </div>
-        <div className="mt-5 border-t border-white/15 pt-4"><Steps steps={steps} can={can} onPick={goTo} /></div>
+        {to && <div className="mt-5 border-t border-white/15 pt-4"><Steps steps={steps} can={can} onPick={goTo} /></div>}
       </header>
 
       <div className="sticky top-2 z-20" role={message.bad ? "alert" : "status"}>
