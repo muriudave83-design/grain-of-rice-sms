@@ -4,7 +4,8 @@ import apiClient from "../../../services/apiClient";
 
 const STATUSES = ["PRESENT", "ABSENT", "LATE", "EXCUSED"];
 
-function PeriodControls({ status, disabled, onMark }) {
+function PeriodControls({ status, disabled, closed, onMark }) {
+  if (closed) return <span>{status ? status[0] + status.slice(1).toLowerCase() : "Not marked"}</span>;
   if (disabled) return <span className="text-gray-500">Not Started</span>;
   return (
     <div className="flex flex-wrap gap-1">
@@ -35,6 +36,8 @@ export default function AdminAttendanceClass() {
   const [students, setStudents] = useState([]);
   const [afternoonInitialized, setAfternoonInitialized] = useState(false);
   const [legacyOnly, setLegacyOnly] = useState(false);
+  const [session, setSession] = useState({ id: null, status: null });
+  const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [selectedDate, setSelectedDate] = useState(new Date().toISOString().split("T")[0]);
 
@@ -46,6 +49,7 @@ export default function AdminAttendanceClass() {
       setStudents(res.data.students ?? res.data ?? []);
       setAfternoonInitialized(Boolean(res.data.afternoonInitialized));
       setLegacyOnly(Boolean(res.data.legacyOnly));
+      setSession({ id: res.data.sessionId ?? null, status: res.data.sessionStatus ?? null });
     } finally {
       setLoading(false);
     }
@@ -56,38 +60,38 @@ export default function AdminAttendanceClass() {
     fetchStudents().catch((error) => (void ["Failed to fetch attendance",error], console.error("School operation event: AdminAttendanceClass.jsx")));
   }, [fetchStudents]);
 
-  const markAttendance = async (studentId, status, period, refresh = true) => {
-    await apiClient.post("/admin/attendance/mark", {
-      studentId,
-      classId: Number(classId),
-      status,
-      period,
-      date: selectedDate,
-    });
-    if (refresh) await fetchStudents();
-  };
-
-  const markAllPresent = async (period) => {
-    await apiClient.post("/admin/attendance/mark-all", {
-      classId: Number(classId),
-      period,
-      date: selectedDate,
-    });
-    await fetchStudents();
-  };
-
-  const startAfternoon = async () => {
+  // The list is read again even after a refusal, so the page always shows what is really saved.
+  const save = async (url, body) => {
+    setMessage("");
     try {
-      await apiClient.post(`/admin/attendance/class/${classId}/start-afternoon`, {
-        date: selectedDate,
-      });
-      await fetchStudents();
+      await apiClient.post(url, body);
     } catch (error) {
-      alert(error.response?.data?.message ?? "Unable to start afternoon attendance");
+      setMessage(error?.message || "The register could not be saved. Try again.");
     }
+    await fetchStudents().catch(() => setMessage("The register could not be loaded. Reload the page."));
+  };
+
+  const markAttendance = (studentId, status, period) =>
+    save("/admin/attendance/mark", { studentId, classId: Number(classId), status, period, date: selectedDate });
+
+  const markAllPresent = (period) =>
+    save("/admin/attendance/mark-all", { classId: Number(classId), period, date: selectedDate });
+
+  const startAfternoon = () =>
+    save(`/admin/attendance/class/${classId}/start-afternoon`, { date: selectedDate });
+
+  const submitRegister = () => {
+    const missing = [
+      morning.NOT_MARKED && `${morning.NOT_MARKED} not marked for the morning`,
+      afternoon.NOT_MARKED && `${afternoon.NOT_MARKED} not marked for the afternoon`,
+    ].filter(Boolean).join(" and ");
+    if (!window.confirm(`Submit the register for ${selectedDate}?\n\n${missing ? `Pupils: ${missing}.\n\n` : ""}Once submitted, it cannot be changed.`)) return;
+    save(`/attendance/sessions/${session.id}/submit`, {});
   };
 
   if (loading) return <p className="p-6">Loading class attendance...</p>;
+
+  const closed = session.status === "SUBMITTED";
 
   const morning = periodCounts(students, "morningStatus");
   const afternoon = periodCounts(students, "afternoonStatus");
@@ -108,9 +112,13 @@ export default function AdminAttendanceClass() {
       <input
         type="date"
         value={selectedDate}
-        onChange={(event) => setSelectedDate(event.target.value)}
+        onChange={(event) => { setMessage(""); setSelectedDate(event.target.value); }}
         className="border rounded px-3 py-2 mb-4"
       />
+      <p className="mb-4 text-sm text-gray-600">
+        Register: {closed ? "Submitted. It can no longer be changed." : session.id ? "Not submitted yet" : "Not started"}
+      </p>
+      {message && <p role="alert" className="mb-4 rounded border border-red-300 bg-red-50 p-3 text-red-800">{message}</p>}
 
       {legacyOnly && (
         <div className="mb-4 p-3 bg-amber-50 border border-amber-300 rounded">
@@ -137,7 +145,7 @@ export default function AdminAttendanceClass() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-4">
+      {!closed && <div className="flex flex-wrap gap-2 mb-4">
         <button
           onClick={() => markAllPresent("MORNING")}
           className="px-4 py-2 bg-blue-600 text-white rounded"
@@ -156,7 +164,12 @@ export default function AdminAttendanceClass() {
             Mark All Afternoon Present
           </button>
         )}
-      </div>
+        {session.id && (
+          <button onClick={submitRegister} className="px-4 py-2 bg-red-600 text-white rounded">
+            Submit Register
+          </button>
+        )}
+      </div>}
 
       <table className="w-full border bg-white">
         <thead className="bg-gray-100">
@@ -173,6 +186,7 @@ export default function AdminAttendanceClass() {
               <td className="p-3 border">
                 <PeriodControls
                   status={student.morningStatus}
+                  closed={closed}
                   onMark={(status) => markAttendance(student.studentId, status, "MORNING")}
                 />
               </td>
@@ -180,6 +194,7 @@ export default function AdminAttendanceClass() {
                 <PeriodControls
                   status={student.afternoonStatus}
                   disabled={!afternoonInitialized}
+                  closed={closed}
                   onMark={(status) => markAttendance(student.studentId, status, "AFTERNOON")}
                 />
               </td>

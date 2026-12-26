@@ -9,6 +9,7 @@ import { yearForNewEnrollment } from "../../services/yearEnrollment.service";
 import { prisma } from "../../prisma/client";
 import { authenticate } from "../../middlewares/authMiddleware";
 import { requireRole } from "../../middlewares/rolesMiddleware";
+import { activeParent, archiveParent, listArchivedParents, restoreParent } from "../../services/parentArchive.service";
 import { archiveStudent, historyPagination, restoreStudent, transferStudent } from "../../services/studentLifecycle.service";
 import { getStudentPermanentDeletePreview, permanentlyDeleteStudent } from "../../services/permanentTestDataDeletion.service";
 
@@ -236,6 +237,10 @@ router.post("/students", async (req, res) => {
       return res.status(404).json({ message: "Class not found." });
     }
 
+    if (parentId && !(await prisma.parent.findFirst({ where: { id: parentId, ...activeParent }, select: { id: true } }))) {
+      return res.status(400).json({ message: "The chosen parent no longer exists or is archived. Reload the page." });
+    }
+
     const existingStudent = await prisma.student.findUnique({
       where: { admissionNo },
     });
@@ -317,8 +322,8 @@ router.put("/students/:id", async (req, res) => {
       return res.status(400).json({ message: "Parents must be sent as a list" });
     }
     const wanted: string[] | null = parentIds ? [...new Set(parentIds as string[])] : null;
-    if (wanted && (await prisma.parent.count({ where: { id: { in: wanted } } })) !== wanted.length) {
-      return res.status(400).json({ message: "A chosen parent no longer exists. Reload the page." });
+    if (wanted && (await prisma.parent.count({ where: { id: { in: wanted }, OR: [activeParent, { students: { some: { studentId: Number(id) } } }] } })) !== wanted.length) {
+      return res.status(400).json({ message: "A chosen parent no longer exists or is archived. Reload the page." });
     }
 
     const existing = await prisma.student.findUnique({ where: { id: studentId }, select: { classId: true } });
@@ -477,52 +482,28 @@ router.put("/teachers/:id/restore", async (req, res) => {
 // PARENTS ARCHIVE (SAFE ADD)
 // ===============================
 
-// Archive parent
-router.delete("/parents/:id", async (req, res) => {
+const parentAction = (work: typeof archiveParent, message: string) => async (req: any, res: any) => {
   try {
-    const id = Number(req.params.id);
-
-    await prisma.user.update({
-      where: { id },
-      data: { isArchived: true },
-    });
-
-    res.json({ message: "Parent archived" });
-  } catch (error) {
-    res.status(500).json({ message: "Failed to archive parent" });
+    await work(prisma, String(req.params.id), req.user!);
+    res.json({ message });
+  } catch (error: any) {
+    res.status(error?.status ?? 500).json({ message: error?.status ? error.message : "The parent could not be changed. Try again." });
   }
-});
+};
 
-// Get archived parents
-router.get("/archived/parents", async (req, res) => {
-  try {
-    const parents = await prisma.user.findMany({
-      select:safeUserSelect,
-      where: {
-        role: "PARENT",
-        isArchived: true,
-      },
-    });
-
-    res.json(parents);
-  } catch (error) {
-    res.status(500).json({ message: "Failed to fetch parents" });
-  }
-});
+// Archive parent. Nothing is deleted: the record and the links to the children stay.
+router.put("/parents/:id/archive", parentAction(archiveParent, "Parent archived"));
+router.delete("/parents/:id", parentAction(archiveParent, "Parent archived"));
 
 // Restore parent
-router.put("/parents/:id/restore", async (req, res) => {
+router.put("/parents/:id/restore", parentAction(restoreParent, "Parent restored"));
+
+// Get archived parents
+router.get("/archived/parents", async (_req, res) => {
   try {
-    const id = Number(req.params.id);
-
-    await prisma.user.update({
-      where: { id },
-      data: { isArchived: false, isActive: true },
-    });
-
-    res.json({ message: "Parent restored" });
+    res.json(await listArchivedParents(prisma));
   } catch (error) {
-    res.status(500).json({ message: "Failed to restore parent" });
+    res.status(500).json({ message: "Failed to fetch parents" });
   }
 });
 

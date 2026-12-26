@@ -163,14 +163,22 @@ export default function Classes() {
         `/admin/classes/${cls.id}/archive`
       );
 
-      setClasses((prev) =>
-        prev.filter((c) => c.id !== cls.id)
-      );
+      await fetchClasses();
     } catch (err) {
       alert(
         err?.response?.data?.message ||
           "Archive failed"
       );
+    }
+  };
+
+  const handleRestore = async (cls) => {
+    if (!window.confirm(`Restore ${cls.name}? It will be back in the class lists.`)) return;
+    try {
+      await apiClient.patch(`/admin/classes/${cls.id}/restore`);
+      await fetchClasses();
+    } catch (err) {
+      alert(err?.message || "Restore failed");
     }
   };
 
@@ -315,7 +323,14 @@ export default function Classes() {
                       Edit
                     </button>
 
-                    {!cls.isArchived && (
+                    {cls.isArchived ? (
+                      <button
+                        onClick={() => handleRestore(cls)}
+                        className="text-xs bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded"
+                      >
+                        Restore
+                      </button>
+                    ) : (
                       <button
                         onClick={() =>
                           handleArchive(cls)

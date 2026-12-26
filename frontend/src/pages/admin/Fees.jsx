@@ -70,7 +70,7 @@ export default function Fees() {
       fetchData();
     } catch (err) {
       (void ["Failed to create fee:",err], console.error("School operation event: Fees.jsx"));
-      alert("Error creating fee");
+      alert(err?.message || "Error creating fee");
     }
   };
 
@@ -155,7 +155,7 @@ export default function Fees() {
                   <td className="p-2">{f.paid}</td>
 
                   <td className="p-2 font-medium">
-                    {f.amount - f.paid}
+                    {Math.round((f.amount - f.paid) * 100) / 100}
                   </td>
 
                   <td className="p-2 flex gap-2 flex-wrap">
@@ -189,7 +189,7 @@ export default function Fees() {
                             alert("Updated");
                           } catch (err) {
                             (void ["Update failed:",err], console.error("School operation event: Fees.jsx"));
-                            alert("Update failed");
+                            alert(err?.message || "Update failed");
                           }
                         }}
                         className="bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded"
@@ -210,7 +210,7 @@ export default function Fees() {
                         />
                         <button
                           onClick={async () => {
-                            if (!payAmount || Number(payAmount) <= 0) return;
+                            if (!payAmount) return;
 
                             try {
                               await apiClient.put(`/fees/${f.id}/pay`, {
@@ -223,7 +223,7 @@ export default function Fees() {
                               alert("Payment added");
                             } catch (err) {
                               (void ["Payment failed:",err], console.error("School operation event: Fees.jsx"));
-                              alert("Payment failed");
+                              alert(err?.message || "Payment failed");
                             }
                           }}
                           className="bg-green-600 hover:bg-green-700 text-white px-2 py-1 rounded"
@@ -254,7 +254,7 @@ export default function Fees() {
                             alert("Deleted");
                           } catch (err) {
                             (void ["Delete failed:",err], console.error("School operation event: Fees.jsx"));
-                            alert("Delete failed");
+                            alert(err?.message || "Delete failed");
                           }
                         }}
                         className="bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded"

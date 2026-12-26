@@ -212,7 +212,7 @@ router.get("/class/:classId", async (req, res) => {
 
     const session = await prisma.attendanceSession.findFirst({
       where: { classId, date: { gte: today, lt: tomorrow } },
-      select: { id: true, termId: true },
+      select: { id: true, termId: true, status: true },
       orderBy: { id: "desc" },
     })
     const academicYear = await registerYear(prisma, classId, today, session?.termId, true).catch(() => null)
@@ -250,6 +250,8 @@ router.get("/class/:classId", async (req, res) => {
     })
 
     res.json({
+      sessionId: session?.id ?? null,
+      sessionStatus: session?.status ?? null,
       students: result,
       afternoonInitialized: result.some((student) => student.afternoonStatus !== null),
       legacyOnly: result.some((student) => student.legacyStatus !== null) &&

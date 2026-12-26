@@ -7,7 +7,6 @@ import {
   getParents,
   getParentById,
   updateParent,
-  archiveParent,
   linkStudentToParent,
   unlinkStudentFromParent, // 🔥 NEW IMPORT
 } from "../controllers/adminController";
@@ -54,16 +53,6 @@ router.put(
   authenticate,
   requireRole(["ADMIN"]),
   updateParent
-);
-
-/**
- * 👪 DELETE / ARCHIVE PARENT
- */
-router.delete(
-  "/parents/:id",
-  authenticate,
-  requireRole(["ADMIN"]),
-  archiveParent
 );
 
 /**

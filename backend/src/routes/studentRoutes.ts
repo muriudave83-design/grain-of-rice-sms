@@ -1,3 +1,4 @@
+import { activeParent } from "../services/parentArchive.service";
 import {studentOverview} from "../services/studentPortal.service";
 import {safeUserSelect} from "../services/accountAccess.service";
 import { Router } from "express";
@@ -564,6 +565,7 @@ router.post(
         if (parentName) {
           const parent = await prisma.parent.findFirst({
             where: {
+              ...activeParent,
               name: {
                 equals: parentName,
                 mode: "insensitive",

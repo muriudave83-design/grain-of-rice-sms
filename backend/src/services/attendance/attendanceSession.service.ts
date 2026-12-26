@@ -96,7 +96,9 @@ export class AttendanceSessionService {
   // =========================
   // SUBMIT SESSION
   // =========================
-  static async submitSession(sessionId: number, teacherId: number) {
+  /** A teacher submits only their own register. The office submits any register, whoever marked it. */
+  static async submitSession(sessionId: number, actorId: number, actorRole: string = "TEACHER") {
+    const office = actorRole === "ADMIN" || actorRole === "ATTENDANCE_OFFICER";
     const updated = await prisma.$transaction(async (tx) => {
       const session = await tx.attendanceSession.findUnique({
         where: { id: sessionId },
@@ -110,15 +112,17 @@ export class AttendanceSessionService {
         throw { status: 404, message: "Attendance session not found" };
       }
 
-      if (session.teacherId !== teacherId) {
-        throw { status: 403, message: "Unauthorized" };
-      }
+      if (!office) {
+        if (session.teacherId !== actorId) {
+          throw { status: 403, message: "Unauthorized" };
+        }
 
-      const activeAssignment = await tx.teacherSubject.findFirst({
-        where: { teacherId, classId: session.classId, isActive: true, class: { isArchived: false } },
-        select: { id: true },
-      });
-      if (!activeAssignment) throw { status: 403, message: "Active teacher assignment required" };
+        const activeAssignment = await tx.teacherSubject.findFirst({
+          where: { teacherId: actorId, classId: session.classId, isActive: true, class: { isArchived: false } },
+          select: { id: true },
+        });
+        if (!activeAssignment) throw { status: 403, message: "Active teacher assignment required" };
+      }
 
       if (session.status === AttendanceSessionStatus.SUBMITTED) {
         throw { status: 409, message: "Attendance already submitted" };
@@ -137,8 +141,8 @@ export class AttendanceSessionService {
       action: AuditAction.ATTENDANCE_SUBMITTED,
       entityType: "AttendanceSession",
       entityId: String(updated.id),
-      actorUserId: String(teacherId),
-      actorRole: "TEACHER",
+      actorUserId: String(actorId),
+      actorRole,
       metadata: {
         classId: updated.classId,
         date: updated.date,
@@ -149,7 +153,7 @@ export class AttendanceSessionService {
       NotificationService.emitEvent({
         name: "attendance.submit",
         occurredAt: new Date(),
-        actor: { userId: teacherId, role: "TEACHER" },
+        actor: { userId: actorId, role: actorRole },
         entity: { type: "AttendanceSession", id: updated.id },
         metadata: {
           classId: updated.classId,

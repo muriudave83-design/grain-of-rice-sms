@@ -260,12 +260,21 @@ router.patch(
         });
       }
 
-      await prisma.class.update({
-        where: { id },
-        data: {
-          isArchived: true,
-        },
+      if (existing.isArchived) {
+        return res.status(409).json({ message: "This class is already archived." });
+      }
+
+      // One statement, so a pupil already in the class can never be left behind in an archived one.
+      const archived = await prisma.class.updateMany({
+        where: { id, isArchived: false, students: { none: { isArchived: false } } },
+        data: { isArchived: true },
       });
+      if (archived.count !== 1) {
+        const pupils = await prisma.student.count({ where: { classId: id, isArchived: false } });
+        return res.status(409).json({
+          message: `This class still has ${pupils} pupil${pupils === 1 ? "" : "s"}. Move ${pupils === 1 ? "the pupil" : "them"} to another class first.`,
+        });
+      }
 
       return res.json({
         message: "Class archived successfully",
@@ -276,6 +285,34 @@ router.patch(
       return res.status(500).json({
         message: "Failed to archive class",
       });
+    }
+  }
+);
+
+/**
+ * PATCH /api/admin/classes/:id/restore
+ */
+router.patch(
+  "/classes/:id/restore",
+  authenticate,
+  requireRole(["ADMIN"]),
+  async (req, res) => {
+    try {
+      const id = Number(req.params.id);
+      if (!Number.isSafeInteger(id) || id <= 0) return res.status(400).json({ message: "Invalid class ID" });
+
+      const existing = await prisma.class.findUnique({ where: { id } });
+      if (!existing) return res.status(404).json({ message: "Class not found" });
+      if (await prisma.class.findFirst({ where: { name: existing.name, isArchived: false, id: { not: id } }, select: { id: true } })) {
+        return res.status(409).json({ message: `There is already an active class named ${existing.name}. Rename one of them first.` });
+      }
+
+      const restored = await prisma.class.updateMany({ where: { id, isArchived: true }, data: { isArchived: false } });
+      if (restored.count !== 1) return res.status(409).json({ message: "This class is not archived." });
+      return res.json({ message: "Class restored successfully" });
+    } catch (error) {
+      console.error("School operation event: admin.classes.routes.ts");
+      return res.status(500).json({ message: "Failed to restore class" });
     }
   }
 );

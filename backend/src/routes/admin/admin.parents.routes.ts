@@ -4,7 +4,6 @@ import {
   getParents,
   getParentById, // ✅ ADDED
   updateParent,
-  archiveParent,
 } from "../../controllers/adminController";
 import { authenticate } from "../../middlewares/authMiddleware";
 import { requireRole } from "../../middlewares/rolesMiddleware";
@@ -41,14 +40,6 @@ router.patch(
   authenticate,
   requireRole(["ADMIN"]),
   updateParent
-);
-
-// ✅ ARCHIVE (DEACTIVATE)
-router.patch(
-  "/:id/archive",
-  authenticate,
-  requireRole(["ADMIN"]),
-  archiveParent
 );
 
 export default router;

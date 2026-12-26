@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import apiClient from "../../services/apiClient";
 import StudentSlips from "../../components/StudentSlips";
+import PrivateLink from "../../components/PrivateLink";
 
 import UsersTabs from "../../components/admin/users/UsersTabs";
 import TeachersPanel from "../../components/admin/users/TeachersPanel";
@@ -59,8 +60,8 @@ export default function UsersPage() {
     admissionNo: "",
     classId: "",
     dob: "",
-    password: "",
   });
+  const [link, setLink] = useState(null);
 
   const teachers = users.filter((u) => u.role === "TEACHER");
   const parents = users.filter((u) => u.role === "PARENT");
@@ -128,7 +129,6 @@ export default function UsersPage() {
       admissionNo: "",
       classId: "",
       dob: "",
-      password: "",
     });
     setShowForm(true);
   }
@@ -145,7 +145,6 @@ export default function UsersPage() {
       admissionNo: "",
       classId: "",
       dob: "",
-      password: "",
     });
     setShowForm(true);
   }
@@ -155,13 +154,12 @@ export default function UsersPage() {
 
     try {
       if (editingUser) {
-        const { password, ...safeData } = form;
-
         await apiClient.patch(
           `/admin/users/${editingUser.id}`,
-          safeData
+          form
         );
       } else {
+        let created = null;
         if (form.role === "STUDENT") {
           const { data } = await apiClient.post("/admin/users/student", {
             firstName: form.firstName,
@@ -172,27 +170,22 @@ export default function UsersPage() {
           });
           if (data.slip) setSlips((current) => [...current, data.slip]);
         } else if (form.role === "TEACHER") {
-          await apiClient.post("/admin/users/teacher", {
+          created = await apiClient.post("/admin/users/teacher", {
             name: form.name,
             email: form.email,
-            password: form.password,
-            forcePasswordChange: true,
           });
         } else if (form.role === "PARENT") {
-          await apiClient.post("/admin/users/parent", {
+          created = await apiClient.post("/admin/users/parent", {
             name: form.name,
             email: form.email,
-            password: form.password,
-            forcePasswordChange: true,
           });
         } else if (form.role === "ADMIN") {
-          await apiClient.post("/admin/users/admin", {
+          created = await apiClient.post("/admin/users/admin", {
             name: form.name,
             email: form.email,
-            password: form.password,
-            forcePasswordChange: true,
           });
         }
+        if (created) setLink(created.data);
       }
 
       setShowForm(false);
@@ -267,6 +260,7 @@ export default function UsersPage() {
       </div>
 
       <StudentSlips slips={slips} onClose={() => setSlips([])} />
+      <PrivateLink link={link} onClose={() => setLink(null)} />
 
       <UsersTabs
         activeTab={activeTab}
@@ -352,18 +346,11 @@ export default function UsersPage() {
               />
             )}
 
-            {/* PASSWORD (CREATE ONLY) */}
+            {/* NEW STAFF AND PARENTS CHOOSE THEIR OWN PASSWORD */}
             {!editingUser && form.role !== "STUDENT" && (
-              <input
-                required
-                type="password"
-                placeholder="Temporary Password"
-                className="w-full mb-3 p-2 border rounded"
-                value={form.password}
-                onChange={(e) =>
-                  setForm({ ...form, password: e.target.value })
-                }
-              />
+              <p className="mb-3 text-sm text-gray-600">
+                After you save, a private link appears. Send it to this person so they can choose their own password.
+              </p>
             )}
 
             {/* ROLE */}

@@ -1,6 +1,7 @@
 import { Request, Response } from "express";
 import { stringify } from "csv-stringify/sync";
 import { prisma } from "../prisma/client";
+import { activeParent } from "../services/parentArchive.service";
 
 /**
  * Export students as CSV
@@ -84,6 +85,7 @@ export const createParent = async (req: Request, res: Response) => {
 export const getParents = async (req: Request, res: Response) => {
   try {
     const parents = await prisma.parent.findMany({
+      where: activeParent,
       include: {
         students: {
           include: {
@@ -174,24 +176,6 @@ export const updateParent = async (req: Request, res: Response) => {
     res.json(updated);
   } catch (error) {
     (void ["UPDATE PARENT ERROR:",error], console.error("School operation event: adminController.ts"));
-    res.status(500).json({ message: "Server error" });
-  }
-};
-
-/**
- * ✅ ARCHIVE PARENT (SOFT DELETE STYLE)
- */
-export const archiveParent = async (req: Request, res: Response) => {
-  try {
-    const id = String(req.params.id);
-
-    await prisma.parent.delete({
-      where: { id },
-    });
-
-    res.json({ message: "Parent deleted" });
-  } catch (error) {
-    (void ["ARCHIVE ERROR:",error], console.error("School operation event: adminController.ts"));
     res.status(500).json({ message: "Server error" });
   }
 };

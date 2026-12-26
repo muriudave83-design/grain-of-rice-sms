@@ -2,17 +2,39 @@ import { Request, Response } from "express";
 import prisma from "../prisma";
 import { schoolIsLocked } from "../services/yearEnrollment.service";
 
-// 🔒 GLOBAL LOCK CHECK
-const checkSystemLock = async (res: Response) => {
-  if (await schoolIsLocked(prisma)) {
-    res.status(400).json({ message: "System locked" });
-    return true;
-  }
+const refuse = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
-  return false;
+/** Amounts are kept to the cent. Anything that is not a plain number is refused. */
+function money(value: unknown) {
+  const amount = typeof value === "number" || (typeof value === "string" && value.trim()) ? Number(value) : NaN;
+  if (!Number.isFinite(amount)) throw refuse("Enter the amount as a number.");
+  return Math.round(amount * 100) / 100;
+}
+const shown = (amount: number) => amount.toLocaleString("en-KE", { maximumFractionDigits: 2 });
+
+const assertOpen = async () => {
+  if (await schoolIsLocked(prisma)) throw refuse("System locked");
 };
 
-export const getFees = async (_req: Request, res: Response) => {
+/** Holds the fee until the change is saved, so two payments at once cannot both fit in one balance. */
+async function lockFee(tx: any, value: unknown) {
+  const id = Number(value);
+  if (!Number.isSafeInteger(id) || id <= 0) throw refuse("Invalid fee");
+  const [fee] = await tx.$queryRaw`SELECT "id", "amount", "paid" FROM "Fee" WHERE "id" = ${id} FOR UPDATE`;
+  if (!fee) throw refuse("This fee no longer exists. Reload the page.", 404);
+  return fee as { id: number; amount: number; paid: number };
+}
+
+const handle = (work: (req: Request, res: Response) => Promise<unknown>) => async (req: Request, res: Response) => {
+  try {
+    await work(req, res);
+  } catch (error: any) {
+    if (!error?.status) console.error("School operation event: fees.controller.ts");
+    res.status(error?.status ?? 500).json({ message: error?.status ? error.message : "The fee could not be saved. Try again." });
+  }
+};
+
+export const getFees = handle(async (_req, res) => {
   const fees = await prisma.fee.findMany({
     include: { student: true },
     orderBy: {
@@ -21,87 +43,56 @@ export const getFees = async (_req: Request, res: Response) => {
   });
 
   res.json(fees);
-};
+});
 
-export const createFee = async (req: Request, res: Response) => {
-  console.log("🔥 CREATE FEE HIT");
-  (void ["BODY:",req.body], console.info("School operation event: fees.controller.ts"));
+export const createFee = handle(async (req, res) => {
+  await assertOpen();
 
-  // 🔒 LOCK CHECK
-  if (await checkSystemLock(res)) return;
+  const studentId = Number(req.body.studentId);
+  if (!Number.isSafeInteger(studentId) || studentId <= 0) throw refuse("Choose a pupil.");
+  const amount = money(req.body.amount);
+  if (amount <= 0) throw refuse("The fee must be more than 0.");
+  const pupil = await prisma.student.findFirst({ where: { id: studentId, isArchived: false }, select: { id: true } });
+  if (!pupil) throw refuse("Pupil not found", 404);
 
-  const { studentId, amount } = req.body;
+  res.json(await prisma.fee.create({ data: { studentId, amount, paid: 0 } }));
+});
 
-  if (!studentId || !amount) {
-    console.log("❌ Missing fields");
-    return res.status(400).json({ error: "Missing fields" });
-  }
+export const payFee = handle(async (req, res) => {
+  await assertOpen();
 
-  const fee = await prisma.fee.create({
-    data: {
-      studentId: Number(studentId),
-      amount: Number(amount),
-      paid: 0,
-    },
-  });
+  const amount = money(req.body.amount);
+  if (amount <= 0) throw refuse("The payment must be more than 0.");
 
-  (void ["✅ FEE CREATED:",fee], console.info("School operation event: fees.controller.ts"));
+  res.json(await prisma.$transaction(async (tx) => {
+    const fee = await lockFee(tx, req.params.id);
+    const balance = money(fee.amount - fee.paid);
+    if (balance <= 0) throw refuse("This fee is already fully paid.");
+    if (amount > balance) throw refuse(`The payment is more than the balance. Only ${shown(balance)} is left to pay.`);
+    return tx.fee.update({ where: { id: fee.id }, data: { paid: money(fee.paid + amount) } });
+  }));
+});
 
-  res.json(fee);
-};
+export const updateFee = handle(async (req, res) => {
+  await assertOpen();
 
-export const payFee = async (req: Request, res: Response) => {
-  const id = Number(req.params.id);
-  const { amount } = req.body;
+  const amount = money(req.body.amount);
+  if (amount < 0) throw refuse("The fee cannot be below 0.");
 
-  // 🔒 LOCK CHECK
-  if (await checkSystemLock(res)) return;
-
-  if (!amount || amount <= 0) {
-    return res.status(400).json({ error: "Invalid amount" });
-  }
-
-  const fee = await prisma.fee.update({
-    where: { id },
-    data: {
-      paid: { increment: Number(amount) },
-    },
-  });
-
-  res.json(fee);
-};
-
-export const updateFee = async (req: Request, res: Response) => {
-  const id = Number(req.params.id);
-  const { amount } = req.body;
-
-  // 🔒 LOCK CHECK
-  if (await checkSystemLock(res)) return;
-
-  const fee = await prisma.fee.update({
-    where: { id },
-    data: {
-      amount: Number(amount),
-    },
-  });
-
-  res.json(fee);
-};
+  res.json(await prisma.$transaction(async (tx) => {
+    const fee = await lockFee(tx, req.params.id);
+    if (amount < money(fee.paid)) throw refuse(`${shown(fee.paid)} has already been paid, so the fee cannot be less than that.`);
+    return tx.fee.update({ where: { id: fee.id }, data: { amount } });
+  }));
+});
 
 // 🔥 DELETE FEE
-export const deleteFee = async (req: Request, res: Response) => {
-  const id = Number(req.params.id);
+export const deleteFee = handle(async (req, res) => {
+  await assertOpen();
 
-  // 🔒 LOCK CHECK
-  if (await checkSystemLock(res)) return;
-
-  try {
-    await prisma.fee.delete({
-      where: { id },
-    });
-
-    res.json({ message: "Deleted" });
-  } catch (error) {
-    res.status(500).json({ error: "Failed to delete fee" });
-  }
-};
+  await prisma.$transaction(async (tx) => {
+    const fee = await lockFee(tx, req.params.id);
+    await tx.fee.delete({ where: { id: fee.id } });
+  });
+  res.json({ message: "Deleted" });
+});

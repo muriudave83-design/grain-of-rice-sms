@@ -93,7 +93,7 @@ export default function AdminArchived() {
       );
     } catch (err) {
       (void [err], console.error("School operation event: AdminArchived.jsx"));
-      alert("Failed to restore parent");
+      alert(err?.message || "Failed to restore parent");
     }
   };
 
@@ -247,7 +247,7 @@ export default function AdminArchived() {
             <thead className="bg-gray-100 text-left">
               <tr>
                 <th className="p-3">Name</th>
-                <th className="p-3">Email</th>
+                <th className="p-3">Email or phone</th>
                 <th className="p-3">Actions</th>
               </tr>
             </thead>
@@ -256,7 +256,7 @@ export default function AdminArchived() {
               {archivedParents.map((p) => (
                 <tr key={p.id} className="border-t">
                   <td className="p-3">{p.name}</td>
-                  <td className="p-3">{p.email}</td>
+                  <td className="p-3">{p.email || p.phone || "—"}</td>
                   <td className="p-3">
                     <button
                       onClick={() =>

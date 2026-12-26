@@ -52,6 +52,7 @@ model Parent {
   relationship String?
   notes        String?
   createdAt    DateTime        @default(now())
+  isArchived   Boolean         @default(false)
   userId       Int?            @unique
   user         User?           @relation(fields: [userId], references: [id])
   students     ParentStudent[]

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
+import PrivateLink from "../../components/PrivateLink";
 
 export default function AdminTeachers() {
   const [teachers, setTeachers] = useState([]);
@@ -9,8 +10,8 @@ export default function AdminTeachers() {
   const [form, setForm] = useState({
     name: "",
     email: "",
-    password: "",
   });
+  const [link, setLink] = useState(null);
 
   const fetchTeachers = async () => {
     try {
@@ -43,12 +44,13 @@ export default function AdminTeachers() {
     setError("");
 
     try {
-      await apiClient.post(
+      const { data } = await apiClient.post(
         "/admin/users/teacher",
         form
       );
 
-      setForm({ name: "", email: "", password: "" });
+      setLink(data);
+      setForm({ name: "", email: "" });
       fetchTeachers();
     } catch (err) {
       setError(
@@ -83,6 +85,8 @@ export default function AdminTeachers() {
         Teachers
       </h1>
 
+      <PrivateLink link={link} onClose={() => setLink(null)} />
+
       {/* Create Teacher Form */}
       <form
         onSubmit={handleCreate}
@@ -112,15 +116,9 @@ export default function AdminTeachers() {
           required
         />
 
-        <input
-          type="password"
-          name="password"
-          placeholder="Temporary password"
-          value={form.password}
-          onChange={handleChange}
-          className="w-full border p-2 mb-3"
-          required
-        />
+        <p className="mb-3 text-sm text-gray-600">
+          After you save, a private link appears here. Send it to the teacher so they can choose their own password.
+        </p>
 
         {error && (
           <div className="text-red-600 text-sm mb-2">

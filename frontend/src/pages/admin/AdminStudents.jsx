@@ -44,7 +44,7 @@ export default function AdminStudents() {
     try {
       const studentsRes = await apiClient.get("/admin/students");
       const classesRes = await apiClient.get("/admin/classes");
-      const parentsRes = await apiClient.get("/admin/users?role=PARENT");
+      const parentsRes = await apiClient.get("/admin/parents");
 
       setStudents(studentsRes.data || []);
       setClasses(classesRes.data || []);
@@ -408,7 +408,7 @@ export default function AdminStudents() {
                                 </button>
 
                                 <Link
-                                  to={`/reports/student/${s.id}`}
+                                  to={`/dashboard/admin/reports/${s.id}`}
                                   className="px-2 py-1 text-xs bg-blue-600 text-white rounded hover:bg-blue-700"
                                 >
                                   Report
@@ -646,7 +646,7 @@ export default function AdminStudents() {
               </option>
               {parents.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name}
+                  {p.name}{p.phone || p.email ? ` (${p.phone || p.email})` : ""}
                 </option>
               ))}
             </select>

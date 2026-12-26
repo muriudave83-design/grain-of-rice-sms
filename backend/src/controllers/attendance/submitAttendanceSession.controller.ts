@@ -12,7 +12,8 @@ export async function submitAttendanceSession(req: Request, res: Response) {
 
     const session = await AttendanceSessionService.submitSession(
       sessionId,
-      teacherId
+      teacherId,
+      req.user!.role
     );
 
     return res.json(session);

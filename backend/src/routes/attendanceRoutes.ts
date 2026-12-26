@@ -82,7 +82,7 @@ router.post(
 router.post(
   "/sessions/:id/submit",
   authenticate,
-  requireRole([Role.TEACHER, Role.ATTENDANCE_OFFICER]),
+  requireRole([Role.TEACHER, Role.ATTENDANCE_OFFICER, Role.ADMIN]),
   asyncHandler(async (req, res) => {
     try {
       return await submitAttendanceSession(req, res);

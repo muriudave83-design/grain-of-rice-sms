@@ -60,14 +60,14 @@ export default function EditParentPage() {
   };
 
   const handleArchive = async () => {
-    if (!window.confirm("Are you sure you want to archive this parent?")) return;
+    if (!window.confirm("Archive this parent?\n\nThey will no longer be able to sign in, and they leave the parent lists. Their details and links to their children are kept, and you can restore them from the Archived page.")) return;
 
     try {
       await apiClient.put(`/admin/parents/${id}/archive`);
       navigate("/dashboard/admin/parents");
     } catch (err) {
       (void ["Failed to archive parent",err], console.error("School operation event: EditParentPage.jsx"));
-      alert("Failed to archive parent");
+      alert(err?.message || "Failed to archive parent");
     }
   };
 
