@@ -1,178 +1,81 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { NavLink } from "react-router-dom";
+import { Archive, BookOpen, CalendarCheck, CalendarDays, CalendarSync, ChartColumn, ChevronDown, ClipboardList, FileText, GraduationCap, HeartHandshake, KeyRound, Layers, LayoutDashboard, Megaphone, NotebookPen, Presentation, School, ShieldAlert, Tags, UserCog, Users, UsersRound, Wallet } from "lucide-react";
 
 const BASE_PATH = "/dashboard/admin";
 // Off unless deliberately switched on; the server refuses as well.
 const ROLLOVER_ENABLED = import.meta.env.VITE_ACADEMIC_ROLLOVER_ENABLED === "true";
 
-export default function SidebarNav() {
-  const [open, setOpen] = useState({
-    management: true,
-    academics: true,
-    finance: true,
-  });
+const TOP = [
+  ["", "Dashboard", LayoutDashboard],
+  ["student-access", "Pupil accounts", KeyRound],
+  ["publish-results", "Publish results", Megaphone],
+  ...(ROLLOVER_ENABLED ? [["academic-rollover", "Academic Year Rollover", CalendarSync]] : []),
+];
 
-  const toggle = (section) => {
-    setOpen((prev) => ({
-      ...prev,
-      [section]: !prev[section],
-    }));
-  };
+const SECTIONS = [
+  { key: "management", title: "Management", links: [
+    ["users", "Users", UserCog],
+    ["students", "Students", GraduationCap],
+    ["parents", "Parents", Users],
+    ["teachers", "Teachers", Presentation],
+    ["classes", "Classes", School],
+    ["attendance", "Attendance", CalendarCheck],
+    ["attendance-reports", "Attendance Reports", FileText],
+    ["archived", "Archived", Archive],
+  ] },
+  { key: "academics", title: "Academics", links: [
+    ["subjects", "Subjects", BookOpen],
+    ["categories", "Categories", Tags],
+    ["teacher-subjects", "Teacher Assignments", ClipboardList],
+    ["class-subjects", "Class Subject Assignment", Layers],
+    ["terms", "Terms", CalendarDays],
+    ["teaching-groups", "Teaching Groups", UsersRound],
+    ["grades", "Grades", NotebookPen],
+    ["reports", "Reports", ChartColumn],
+  ] },
+  { key: "finance", title: "Finance & Welfare", links: [
+    ["fees", "Fees", Wallet],
+    ["sponsorship", "Sponsorship", HeartHandshake],
+    ["discipline", "Discipline", ShieldAlert],
+  ] },
+];
 
-  const linkClass = ({ isActive }) =>
-    `flex items-center gap-2 px-3 py-2 rounded-md mb-1 text-sm transition ${
-      isActive
-        ? "bg-slate-100 text-slate-900 font-semibold"
-        : "text-slate-600 hover:bg-gray-50"
-    }`;
+const linkClass = ({ isActive }) =>
+  `mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-blue-500 ${
+    isActive ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+  }`;
 
-  const path = (p) => (p ? `${BASE_PATH}/${p}` : BASE_PATH);
+function NavItem({ page, label, icon, onNavigate }) {
+  const Icon = icon;
+  return (
+    <NavLink to={page ? `${BASE_PATH}/${page}` : BASE_PATH} end={!page} className={linkClass} onClick={onNavigate}>
+      <Icon size={18} aria-hidden="true" className="shrink-0" />{label}
+    </NavLink>
+  );
+}
+
+export default function SidebarNav({ onNavigate }) {
+  const [closed, setClosed] = useState({});
+  const items = (links) => links.map(([page, label, icon]) => <NavItem key={label} page={page} label={label} icon={icon} onNavigate={onNavigate} />);
 
   return (
-    <nav className="p-3">
-<NavLink to="/dashboard/admin/student-access" className={linkClass}>Pupil accounts</NavLink>
-<NavLink to="/dashboard/admin/publish-results" className={linkClass}>Publish results</NavLink>
-{ROLLOVER_ENABLED && <NavLink to="/dashboard/admin/academic-rollover" className={linkClass}>Academic Year Rollover</NavLink>}
-
-      {/* DASHBOARD */}
-      <NavLink to={BASE_PATH} end className={linkClass}>
-        <span>🏠</span> Dashboard
-      </NavLink>
-
-      {/* MANAGEMENT */}
-      <div className="mt-4">
-
-        <button
-          onClick={() => toggle("management")}
-          className="w-full text-left text-xs font-bold text-gray-500 uppercase tracking-wide mb-2"
-        >
-          Management
-        </button>
-
-        {open.management && (
-          <div className="ml-2">
-
-            <NavLink to={path("users")} className={linkClass}>
-              👤 Users
-            </NavLink>
-
-            <NavLink to={path("students")} className={linkClass}>
-              🎓 Students
-            </NavLink>
-
-            <NavLink to={path("parents")} className={linkClass}>
-              👪 Parents
-            </NavLink>
-
-            <NavLink to={path("teachers")} className={linkClass}>
-              👩‍🏫 Teachers
-            </NavLink>
-
-            <NavLink to={path("classes")} className={linkClass}>
-              🏫 Classes
-            </NavLink>
-
-            <NavLink to={path("attendance")} className={linkClass}>
-              📅 Attendance
-            </NavLink>
-
-            <NavLink
-              to={path("attendance-reports")}
-              className={linkClass}
-            >
-              📄 Attendance Reports
-            </NavLink>
-
-            <NavLink to={path("archived")} className={linkClass}>
-              🗂️ Archived
-            </NavLink>
-
-          </div>
-        )}
-      </div>
-
-      {/* ACADEMICS */}
-      <div className="mt-4">
-
-        <button
-          onClick={() => toggle("academics")}
-          className="w-full text-left text-xs font-bold text-gray-500 uppercase tracking-wide mb-2"
-        >
-          Academics
-        </button>
-
-        {open.academics && (
-          <div className="ml-2">
-
-            <NavLink to={path("subjects")} className={linkClass}>
-              📚 Subjects
-            </NavLink>
-
-            <NavLink to={path("categories")} className={linkClass}>
-              🗂 Categories
-            </NavLink>
-
-            <NavLink to={path("teacher-subjects")} className={linkClass}>
-              🧑‍🏫 Teacher Assignments
-            </NavLink>
-
-            <NavLink to={path("class-subjects")} className={linkClass}>
-              🏫 Class Subject Assignment
-            </NavLink>
-
-            <NavLink to={path("terms")} className={linkClass}>
-              📆 Terms
-            </NavLink>
-
-            <NavLink to={path("teaching-groups")} className={linkClass}>
-              Teaching Groups
-            </NavLink>
-
-            <NavLink to={path("grades")} className={linkClass}>
-              📊 Grades
-            </NavLink>
-
-            <NavLink to={path("reports")} className={linkClass}>
-              📊 Reports
-            </NavLink>
-
-          </div>
-        )}
-      </div>
-
-      {/* FINANCE */}
-      <div className="mt-4">
-
-        <button
-          onClick={() => toggle("finance")}
-          className="w-full text-left text-xs font-bold text-gray-500 uppercase tracking-wide mb-2"
-        >
-          Finance & Welfare
-        </button>
-
-        {open.finance && (
-          <div className="ml-2">
-
-            <NavLink to={path("fees")} className={linkClass}>
-              💰 Fees
-            </NavLink>
-
-            <NavLink to={path("sponsorship")} className={linkClass}>
-              🤝 Sponsorship
-            </NavLink>
-
-            <NavLink to={path("discipline")} className={linkClass}>
-              ⚠️ Discipline
-            </NavLink>
-
-          </div>
-        )}
-      </div>
-
-      {/* FOOTER */}
-      <div className="mt-6 text-xs text-gray-400 pb-10">
-      </div>
-
+    <nav className="p-3 pb-10" aria-label="Administrator menu">
+      {items(TOP)}
+      {SECTIONS.map((section) => (
+        <div key={section.key} className="mt-5">
+          <button
+            type="button"
+            aria-expanded={!closed[section.key]}
+            onClick={() => setClosed((previous) => ({ ...previous, [section.key]: !previous[section.key] }))}
+            className="mb-1 flex w-full items-center justify-between rounded px-3 py-1 text-left text-xs font-semibold uppercase tracking-wide text-slate-500 hover:text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+          >
+            {section.title}
+            <ChevronDown size={14} aria-hidden="true" className={closed[section.key] ? "-rotate-90" : ""} />
+          </button>
+          {!closed[section.key] && items(section.links)}
+        </div>
+      ))}
     </nav>
   );
 }

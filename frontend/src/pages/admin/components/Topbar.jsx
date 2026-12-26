@@ -1,27 +1,26 @@
-import React from "react";
+import { LogOut, Menu } from "lucide-react";
 
-export default function Topbar({ title = "Admin Dashboard" }) {
+export default function Topbar({ title = "Admin Dashboard", onMenu, onSignOut, children }) {
   const userName = localStorage.getItem("name") || "Admin";
 
   return (
-    <header className="flex items-center justify-between px-6 bg-white border-b h-14 shadow-sm">
-      {/* LEFT SIDE */}
-      <div className="flex items-center gap-4">
-        <button className="md:hidden p-2 rounded hover:bg-gray-100">☰</button>
-
-        <div>
-          <h2 className="text-lg font-semibold text-gray-800">{title}</h2>
-          <div className="text-xs text-gray-500">
-            Manage school operations
-          </div>
-        </div>
+    <header className="flex h-16 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 md:px-6">
+      <div className="flex min-w-0 items-center gap-3">
+        {onMenu && (
+          <button type="button" onClick={onMenu} aria-label="Open the menu" className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500 lg:hidden">
+            <Menu size={20} aria-hidden="true" />
+          </button>
+        )}
+        <div className="truncate text-base font-semibold text-slate-900">{title}</div>
       </div>
-
-      {/* RIGHT SIDE */}
-      <div className="flex items-center gap-4">
-        <div className="text-sm text-gray-600 hidden sm:block">
-          {userName}
-        </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {children}
+        <span className="hidden max-w-[12rem] truncate text-sm text-slate-600 sm:block">{userName}</span>
+        {onSignOut && (
+          <button type="button" onClick={onSignOut} aria-label="Sign out" className="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <LogOut size={16} aria-hidden="true" /><span className="hidden sm:inline">Sign out</span>
+          </button>
+        )}
       </div>
     </header>
   );

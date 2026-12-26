@@ -1,13 +1,61 @@
+import { useEffect, useState } from "react";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
+import { GraduationCap, X } from "lucide-react";
 import SidebarNav from "../pages/admin/components/SidebarNav";
 import Topbar from "../pages/admin/components/Topbar";
 import NotificationBell from "../pages/notifications/NotificationBell";
 
+// The first match wins, so longer addresses come before the shorter ones they contain.
+const TITLES = [
+  ["/academic-rollover", "Academic Year Rollover"],
+  ["/student-access", "Pupil accounts"],
+  ["/publish-results", "Publish results"],
+  ["/attendance-reports", "Attendance Reports"],
+  ["/teacher-subjects", "Teacher Assignments"],
+  ["/class-subjects", "Class Subject Assignment"],
+  ["/teaching-groups", "Teaching Groups"],
+  ["/archived", "Archived"],
+  ["/terms", "Terms"],
+  ["/reports", "Reports"],
+  ["/students", "Students"],
+  ["/classes", "Classes"],
+  ["/attendance", "Attendance"],
+  ["/fees", "Fees"],
+  ["/sponsorship", "Sponsorship"],
+  ["/discipline", "Discipline"],
+  ["/users", "Users"],
+  ["/parents", "Parents"],
+  ["/teachers", "Teachers"],
+  ["/subjects", "Subjects"],
+  ["/categories", "Categories"],
+  ["/grades", "Grades"],
+];
+
+function SchoolName() {
+  return (
+    <div className="flex items-center gap-3">
+      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-white"><GraduationCap size={22} aria-hidden="true" /></span>
+      <div>
+        <div className="font-semibold leading-tight text-slate-900">Grain of Rice Academy</div>
+        <div className="mt-0.5 text-xs text-slate-500">Administrator Panel</div>
+      </div>
+    </div>
+  );
+}
+
 export default function AdminLayout() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const title = TITLES.find(([part]) => pathname.includes(part))?.[1] ?? "Dashboard";
 
-  // ✅ Logout logic
+  useEffect(() => {
+    if (!menuOpen) return undefined;
+    const close = (event) => { if (event.key === "Escape") setMenuOpen(false); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [menuOpen]);
+
   const handleLogout = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("role");
@@ -17,238 +65,32 @@ export default function AdminLayout() {
     navigate("/login");
   };
 
-  // ✅ Dynamic page title
-  const getTitle = () => {
-    // ✅ MUST COME FIRST
-    if (location.pathname.includes("/attendance-reports")) {
-      return "Attendance Reports";
-    }
-
-    // ✅ TERMS
-    if (location.pathname.includes("/terms")) {
-      return "Terms";
-    }
-
-    if (location.pathname.includes("/reports")) {
-      return "Reports";
-    }
-
-    if (location.pathname.includes("/students")) {
-      return "Students";
-    }
-
-    if (location.pathname.includes("/classes")) {
-      return "Classes";
-    }
-
-    if (location.pathname.includes("/attendance")) {
-      return "Attendance";
-    }
-
-    if (location.pathname.includes("/fees")) {
-      return "Fees";
-    }
-
-    if (location.pathname.includes("/sponsorship")) {
-      return "Sponsorship";
-    }
-
-    if (location.pathname.includes("/discipline")) {
-      return "Discipline";
-    }
-
-    return "Admin Dashboard";
-  };
-
-  // ✅ Active link helper
-  const isActive = (path) => {
-    return location.pathname.startsWith(path);
-  };
-
   return (
-    <div className="min-h-screen bg-gray-100 flex">
-
-      {/* SIDEBAR */}
-      <aside className="w-64 flex flex-col bg-white border-r shadow-sm min-h-screen">
-        <div className="p-6 border-b">
-
-          <div className="text-xl font-bold text-gray-800">
-            Grain of Rice Academy
-          </div>
-
-          <div className="text-xs text-gray-500 mt-1">
-            Administrator Panel
-          </div>
-
-        </div>
-
-        <div className="flex-1 overflow-y-auto p-2">
-          <SidebarNav />
+    <div className="flex min-h-screen bg-slate-50">
+      <aside className="hidden w-64 shrink-0 border-r border-slate-200 bg-white lg:block">
+        <div className="sticky top-0 flex h-screen flex-col">
+          <div className="border-b border-slate-200 p-5"><SchoolName /></div>
+          <div className="flex-1 overflow-y-auto"><SidebarNav /></div>
         </div>
       </aside>
 
-      {/* MAIN CONTENT */}
-      <div className="flex-1 flex flex-col">
-
-        {/* 🔥 TOP BAR */}
-        <div className="h-14 bg-blue-600 text-white flex items-center justify-between px-6 shadow">
-
-          {/* SCHOOL NAME */}
-          <div className="font-semibold text-sm tracking-wide">
-            Grain of Rice Academy
-          </div>
-
-          {/* 🔥 NAVIGATION LINKS */}
-          <div className="hidden md:flex items-center gap-6 text-sm">
-
-            {/* DASHBOARD */}
-            <span
-              onClick={() => navigate("/dashboard/admin")}
-              className={`cursor-pointer hover:underline ${
-                location.pathname === "/dashboard/admin"
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Dashboard
-            </span>
-
-            {/* STUDENTS */}
-            <span
-              onClick={() => navigate("/dashboard/admin/students")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/students")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Students
-            </span>
-
-            {/* CLASSES */}
-            <span
-              onClick={() => navigate("/dashboard/admin/classes")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/classes")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Classes
-            </span>
-
-            {/* ATTENDANCE */}
-            <span
-              onClick={() => navigate("/dashboard/admin/attendance")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/attendance") &&
-                !isActive("/dashboard/admin/attendance-reports")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Attendance
-            </span>
-
-            {/* ✅ ATTENDANCE REPORTS */}
-            <span
-              onClick={() =>
-                navigate("/dashboard/admin/attendance-reports")
-              }
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/attendance-reports")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Attendance Reports
-            </span>
-
-            {/* TERMS */}
-            <span
-              onClick={() => navigate("/dashboard/admin/terms")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/terms")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Terms
-            </span>
-
-            {/* REPORTS */}
-            <span
-              onClick={() => navigate("/dashboard/admin/reports")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/reports")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Reports
-            </span>
-
-            {/* FEES */}
-            <span
-              onClick={() => navigate("/dashboard/admin/fees")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/fees")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Fees
-            </span>
-
-            {/* SPONSORSHIP */}
-            <span
-              onClick={() => navigate("/dashboard/admin/sponsorship")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/sponsorship")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Sponsorship
-            </span>
-
-            {/* DISCIPLINE */}
-            <span
-              onClick={() => navigate("/dashboard/admin/discipline")}
-              className={`cursor-pointer hover:underline ${
-                isActive("/dashboard/admin/discipline")
-                  ? "font-bold underline"
-                  : ""
-              }`}
-            >
-              Discipline
-            </span>
-
-          </div>
-
-          {/* LOGOUT */}
-          <button
-            onClick={handleLogout}
-            className="bg-white text-blue-600 px-3 py-1 rounded text-sm font-medium hover:bg-gray-100"
-          >
-            Sign out
-          </button>
-
+      {menuOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <button type="button" aria-label="Close the menu" className="absolute inset-0 h-full w-full bg-slate-900/40" onClick={() => setMenuOpen(false)} />
+          <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl">
+            <div className="flex items-start justify-between gap-2 border-b border-slate-200 p-5">
+              <SchoolName />
+              <button type="button" autoFocus aria-label="Close the menu" className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-blue-500" onClick={() => setMenuOpen(false)}><X size={20} aria-hidden="true" /></button>
+            </div>
+            <div className="flex-1 overflow-y-auto"><SidebarNav onNavigate={() => setMenuOpen(false)} /></div>
+          </aside>
         </div>
+      )}
 
-        {/* TOPBAR */}
-        <div className="flex items-center justify-between px-6 bg-white border-b h-14 shadow-sm">
-          <Topbar title={getTitle()} />
-          <NotificationBell />
-        </div>
-
-        {/* PAGE CONTENT */}
-        <main className="p-6">
-          <div className="max-w-full mx-auto">
-            <Outlet />
-          </div>
-        </main>
-
+      {/* Printed report cards are placed against the page itself, so nothing around the content may be positioned. */}
+      <div className="flex min-w-0 flex-1 flex-col">
+        <Topbar title={title} onMenu={() => setMenuOpen(true)} onSignOut={handleLogout}><NotificationBell /></Topbar>
+        <main className="min-w-0 p-4 md:p-6"><Outlet /></main>
       </div>
     </div>
   );

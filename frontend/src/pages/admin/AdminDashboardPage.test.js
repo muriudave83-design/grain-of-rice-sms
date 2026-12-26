@@ -4,14 +4,15 @@ import test from "node:test";
 
 const source = fs.readFileSync(new URL("./AdminDashboardPage.jsx", import.meta.url), "utf8");
 
-test("global metrics load independently and without termId", () => {
-  assert.match(source, /fetchGlobalData/);
-  for (const endpoint of ["/students", "/admin/users", "/admin/classes", "/fees"]) assert.ok(source.includes(`"${endpoint}"`));
-  assert.doesNotMatch(source, /`\/fees\?termId=/);
-});
-test("partial global failures are isolated and discipline is independently term-scoped", () => {
+test("each source loads independently and school totals never depend on a term", () => {
   assert.match(source, /Promise\.allSettled/);
-  assert.match(source, /`\/discipline\?termId=\$\{currentTermId\}`/);
-  assert.match(source, /Select a term/);
+  for (const endpoint of ["/students", "/admin/users", "/admin/classes", "/fees", "/terms", "/discipline"]) assert.ok(source.includes(`"${endpoint}"`));
+  assert.doesNotMatch(source, /termId=/);
   assert.match(source, /Not available/);
+});
+test("the overview only reads: it cannot change, close or lock anything", () => {
+  assert.doesNotMatch(source, /apiClient\.(post|put|patch|delete)/);
+});
+test("the overview shows totals, never pupil names", () => {
+  assert.doesNotMatch(source, /firstName|lastName|admissionNo/);
 });

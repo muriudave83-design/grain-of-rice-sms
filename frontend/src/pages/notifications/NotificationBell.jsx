@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Bell } from "lucide-react";
 import apiClient from "../../services/apiClient";
 
 export default function NotificationBell() {
@@ -54,10 +55,10 @@ export default function NotificationBell() {
     <div className="relative">
       <button
         onClick={() => setOpen((o) => !o)}
-        className="relative p-2"
+        className="relative rounded-lg p-2 text-slate-600 hover:bg-slate-100"
         aria-label="Notifications"
       >
-        🔔
+        <Bell size={20} aria-hidden="true" />
         {unreadCount > 0 && (
           <span className="absolute -top-1 -right-1 bg-red-600 text-white text-xs rounded-full px-1">
             {unreadCount}
