@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { ArrowRight, CalendarCheck, CalendarDays, ChevronLeft, ChevronRight, CircleCheck, GraduationCap, KeyRound, Megaphone, NotebookPen, Presentation, RefreshCw, TriangleAlert, UserPlus, Wallet } from "lucide-react";
 import apiClient from "../../services/apiClient";
 import { Badge, Card, IconTile, PageHeader, StatCard, quietButton } from "../../components/admin/ui";
-import { attendanceDay, calculateDashboardFinance, currentSchoolTerm, disciplineByType, localDay, presentPupils, pupilsByClass, schoolWeek, shiftDay } from "../../utils/adminDashboardMetrics";
+import { attendanceDay, calculateDashboardFinance, currentSchoolTerm, disciplineByType, localDay, presentPupils, pupilsByClass, schoolWeek, shiftDay, wholePercent } from "../../utils/adminDashboardMetrics";
 
 const ADMIN = "/dashboard/admin";
 const ROLLOVER_ENABLED = import.meta.env.VITE_ACADEMIC_ROLLOVER_ENABLED === "true";
@@ -176,7 +176,7 @@ export default function AdminDashboard() {
   const conduct = useMemo(() => (discipline ? disciplineByType(discipline, term) : null), [discipline, term]);
   const teachers = users?.filter((user) => user.role === "TEACHER" && user.isActive !== false && !user.isArchived);
   const lastMarked = week?.findLast((day) => day.marked);
-  const paidPercent = finance?.totalFees > 0 ? Math.round((finance.totalPaid / finance.totalFees) * 100) : null;
+  const paidPercent = finance?.totalFees > 0 ? wholePercent(finance.totalPaid, finance.totalFees) : null;
   const value = (source, ready, words) => (ready ? words() : failed[source] ? NOT_AVAILABLE : "…");
 
   const alerts = [];

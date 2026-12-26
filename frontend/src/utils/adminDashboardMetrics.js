@@ -60,12 +60,19 @@ export function schoolWeek(day) {
   return [0, 1, 2, 3, 4].map((offset) => shiftDay(day, offset - weekday));
 }
 
+/** Rounded, but never 100 while somebody is missing, and never 0 while somebody is there. */
+export function wholePercent(part, whole) {
+  const rounded = Math.round((part / whole) * 100);
+  if (rounded === 100 && part < whole) return 99;
+  return rounded === 0 && part > 0 ? 1 : rounded;
+}
+
 /** `unfinished` is everybody without a full day on the register: not marked, or only half the day marked. */
 export function attendanceDay(date, summary) {
   const present = Number(summary.present) || 0;
   const absent = Number(summary.absent) || 0;
   const marked = present + absent;
-  return { date, present, absent, unfinished: Math.max((Number(summary.totalStudents) || 0) - marked, 0), marked, rate: marked ? Math.round((present / marked) * 100) : null };
+  return { date, present, absent, unfinished: Math.max((Number(summary.totalStudents) || 0) - marked, 0), marked, rate: marked ? wholePercent(present, marked) : null };
 }
 
 export function disciplineByType(records, term) {

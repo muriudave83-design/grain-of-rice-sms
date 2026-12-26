@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { attendanceDay, calculateDashboardFinance, currentSchoolTerm, disciplineByType, presentPupils, pupilsByClass, schoolWeek } from "./adminDashboardMetrics.js";
+import { attendanceDay, calculateDashboardFinance, currentSchoolTerm, disciplineByType, presentPupils, pupilsByClass, schoolWeek, wholePercent } from "./adminDashboardMetrics.js";
 
 const term = (over = {}) => ({ name: "Term 3", academicYear: "2026", startDate: "2026-08-26T00:00:00.000Z", endDate: "2026-10-23T00:00:00.000Z", isActive: true, isLocked: false, class: {}, ...over });
 
@@ -46,4 +46,11 @@ test("unmarked pupils are never counted as absent and give no rate", () => {
 test("discipline counts only the current term and joins the same type", () => {
   const inTerm = { name: "Term 3", academicYear: "2026" };
   assert.deepEqual(disciplineByType([{ type: "Late", term: inTerm }, { type: "late ", term: inTerm }, { type: "Late", term: { name: "Term 2", academicYear: "2026" } }], inTerm), { total: 2, types: [{ label: "Late", count: 2 }] });
+});
+
+test("100% is shown only when nobody is absent", () => {
+  assert.equal(attendanceDay("2026-10-23", { totalStudents: 203, present: 202, absent: 1 }).rate, 99);
+  assert.equal(attendanceDay("2026-10-23", { totalStudents: 203, present: 203, absent: 0 }).rate, 100);
+  assert.equal(wholePercent(1, 1000), 1);
+  assert.equal(wholePercent(0, 1000), 0);
 });
