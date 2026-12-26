@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
+import { schoolIsLocked } from "../../utils/schoolLock";
 import StudentSearchSelect from "../../components/StudentSearchSelect";
 import { formatDisciplineDate, formatDisciplineTime } from "../../utils/disciplineDateTime";
 
@@ -27,8 +28,7 @@ export default function Discipline() {
   const fetchLock = async () => {
     try {
       const res = await apiClient.get("/terms");
-      const locked = res.data.some((t) => t.isLocked);
-      setIsLocked(locked);
+      setIsLocked(schoolIsLocked(res.data));
     } catch (err) {
       (void ["Failed to fetch lock:",err], console.error("School operation event: Discipline.jsx"));
     }
@@ -102,14 +102,12 @@ export default function Discipline() {
           value={filterStudentId}
           onChange={setFilterStudentId}
           placeholder="Filter student by name or number"
-          disabled={isLocked}
         />
 
         <select
           value={filterTermId}
           onChange={(e) => setFilterTermId(e.target.value)}
           className="border p-2 rounded"
-          disabled={isLocked}
         >
           <option value="">All Terms</option>
           {terms.map((t) => (
@@ -141,7 +139,7 @@ export default function Discipline() {
           <option value="">Select Term</option>
           {terms.filter((t) => {
             const student = students.find((item) => String(item.id) === String(addStudentId));
-            return student && Number(t.classId) === Number(student.classId);
+            return student && !t.isLocked && Number(t.classId) === Number(student.classId);
           }).map((t) => (
             <option key={t.id} value={t.id}>
               {t.name}
@@ -197,7 +195,10 @@ export default function Discipline() {
             </thead>
 
             <tbody>
-              {filtered.map((r) => (
+              {filtered.map((r) => {
+                // The server refuses changes to a closed term, so the row says so.
+                const rowLocked = isLocked || Boolean(r.term?.isLocked);
+                return (
                 <tr key={r.id} className="border-t">
                   <td className="p-2">
                     {formatDisciplineDate(r.date)}
@@ -215,7 +216,7 @@ export default function Discipline() {
                         value={editType}
                         onChange={(e) => setEditType(e.target.value)}
                         className="border p-1 mr-2 rounded"
-                        disabled={isLocked}
+                        disabled={rowLocked}
                       />
                     ) : (
                       r.type
@@ -229,7 +230,7 @@ export default function Discipline() {
                         value={editNote}
                         onChange={(e) => setEditNote(e.target.value)}
                         className="border p-1 rounded"
-                        disabled={isLocked}
+                        disabled={rowLocked}
                       />
                     ) : (
                       r.notes || "-"
@@ -243,7 +244,7 @@ export default function Discipline() {
 
                   <td className="p-2 flex gap-2 flex-wrap">
                     {/* EDIT */}
-                    {isLocked ? (
+                    {rowLocked ? (
                       <span className="text-gray-400">Locked</span>
                     ) : (
                       <button
@@ -259,7 +260,7 @@ export default function Discipline() {
                     )}
 
                     {/* SAVE */}
-                    {editingId === r.id && !isLocked && (
+                    {editingId === r.id && !rowLocked && (
                       <button
                         onClick={async () => {
                           try {
@@ -285,7 +286,7 @@ export default function Discipline() {
                     )}
 
                     {/* DELETE */}
-                    {isLocked ? (
+                    {rowLocked ? (
                       <span className="text-gray-400">Locked</span>
                     ) : (
                       <button
@@ -308,7 +309,8 @@ export default function Discipline() {
                     )}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

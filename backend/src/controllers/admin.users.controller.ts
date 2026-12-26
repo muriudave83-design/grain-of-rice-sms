@@ -113,32 +113,14 @@ export const archiveUser = async (
       }
     }
 
-    const existingUser =
-      await prisma.user.findUnique({
-        where: { id: userId },
-      });
-
-    if (!existingUser) {
-      return res.status(404).json({
-        message: "User not found",
-      });
-    }
-
-    await prisma.user.update({
-      where: { id: userId },
-      data: existingUser.isArchived
-        ? {
-            // ✅ RESTORE USER
-            isArchived: false,
-            isActive: true,
-          }
-        : {
-            // ✅ ARCHIVE USER
-            isArchived: true,
-            isActive: false,
-            authVersion:{increment:1},
-          },
+    // Archiving never restores: pressing it twice, or on an old list, must not give access back.
+    const archived = await prisma.user.updateMany({
+      where: { id: userId, isArchived: false },
+      data: { isArchived: true, isActive: false, authVersion: { increment: 1 } },
     });
+    if (archived.count !== 1) {
+      return res.status(409).json({ message: "This person is already archived. Use Restore to give access back." });
+    }
 
     await createAuditLog({
       action: AuditAction.USER_UPDATED,
@@ -160,6 +142,39 @@ export const archiveUser = async (
     return res.status(500).json({
       message: "Failed to archive user.",
     });
+  }
+};
+
+/**
+ * ADMIN: Restore an archived user
+ * PATCH /api/admin/users/:id/restore
+ */
+export const restoreUser = async (req: Request, res: Response) => {
+  try {
+    const userId = Number(req.params.id);
+    if (!req.user) return res.status(401).json({ message: "Unauthorized" });
+    if (!Number.isSafeInteger(userId) || userId <= 0) return res.status(400).json({ message: "Invalid user ID" });
+
+    const pupil = await prisma.student.findFirst({ where: { userId, isArchived: true }, select: { id: true } });
+    if (pupil) return res.status(409).json({ message: "This pupil is archived. Restore the pupil from the Archived page." });
+
+    const restored = await prisma.user.updateMany({
+      where: { id: userId, isArchived: true },
+      data: { isArchived: false, isActive: true },
+    });
+    if (restored.count !== 1) return res.status(409).json({ message: "This person is not archived." });
+
+    await createAuditLog({
+      action: AuditAction.USER_UPDATED,
+      entityType: "User",
+      entityId: String(userId),
+      actorUserId: String(req.user.id),
+      actorRole: req.user.role,
+      metadata: { archived: false },
+    });
+    return res.json({ message: "User restored successfully." });
+  } catch (error) {
+    return res.status(500).json({ message: "Failed to restore user." });
   }
 };
 

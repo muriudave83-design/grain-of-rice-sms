@@ -97,6 +97,10 @@ router.get("/students/:id", async (req, res) => {
     const result = {
       id: student.id,
       name: `${student.firstName} ${student.lastName}`,
+      firstName: student.firstName,
+      lastName: student.lastName,
+      classId: student.classId,
+      parents: student.parentLinks.map(({ parent }) => ({ id: parent.id, name: parent.name, email: parent.email, phone: parent.phone })),
       admissionNo: student.admissionNo,
       className: student.class?.name || "—",
       parent: student.parentLinks[0]?.parent || null,
@@ -298,15 +302,24 @@ router.post("/students", async (req, res) => {
 });
 
 /**
- * ✅ UPDATE STUDENT (FIXED — WITH PARENT LINKING)
+ * ✅ UPDATE STUDENT
  * PUT /api/admin/students/:id
+ * Parent links change only when the full list is sent as parentIds. Leaving it out keeps them as they are.
  */
 router.put("/students/:id", async (req, res) => {
   const { id } = req.params;
-  const { firstName, lastName, admissionNo, classId, parentId } = req.body;
+  const { firstName, lastName, admissionNo, classId, parentIds } = req.body;
 
   try {
     const studentId = Number(id);
+
+    if (parentIds !== undefined && (!Array.isArray(parentIds) || parentIds.some((parentId) => typeof parentId !== "string" || !parentId))) {
+      return res.status(400).json({ message: "Parents must be sent as a list" });
+    }
+    const wanted: string[] | null = parentIds ? [...new Set(parentIds as string[])] : null;
+    if (wanted && (await prisma.parent.count({ where: { id: { in: wanted } } })) !== wanted.length) {
+      return res.status(400).json({ message: "A chosen parent no longer exists. Reload the page." });
+    }
 
     const existing = await prisma.student.findUnique({ where: { id: studentId }, select: { classId: true } });
     if (!existing) return res.status(404).json({ message: "Student not found" });
@@ -314,32 +327,17 @@ router.put("/students/:id", async (req, res) => {
       await transferStudent(prisma, studentId, Number(classId));
     }
 
-    // ✅ 1. Update student basic info
-    const updated = await prisma.student.update({
-      where: { id: studentId },
-      data: {
-        firstName,
-        lastName,
-        admissionNo,
-      },
-    });
-
-    // ✅ 2. HANDLE PARENT RELATION (CRITICAL FIX)
-
-    // Remove existing parent links
-    await prisma.parentStudent.deleteMany({
-      where: { studentId },
-    });
-
-    // Add new parent if provided
-    if (parentId) {
-      await prisma.parentStudent.create({
-        data: {
-          studentId,
-          parentId: String(parentId),
-        },
+    const updated = await prisma.$transaction(async (tx) => {
+      const student = await tx.student.update({
+        where: { id: studentId },
+        data: { firstName, lastName, admissionNo },
       });
-    }
+      if (wanted) {
+        await tx.parentStudent.deleteMany({ where: { studentId, parentId: { notIn: wanted } } });
+        await tx.parentStudent.createMany({ data: wanted.map((parentId) => ({ studentId, parentId })), skipDuplicates: true });
+      }
+      return student;
+    });
 
     res.json(updated);
   } catch (err) {
@@ -466,7 +464,7 @@ router.put("/teachers/:id/restore", async (req, res) => {
 
     await prisma.user.update({
       where: { id },
-      data: { isArchived: false },
+      data: { isArchived: false, isActive: true },
     });
 
     res.json({ message: "Teacher restored" });
@@ -519,7 +517,7 @@ router.put("/parents/:id/restore", async (req, res) => {
 
     await prisma.user.update({
       where: { id },
-      data: { isArchived: false },
+      data: { isArchived: false, isActive: true },
     });
 
     res.json({ message: "Parent restored" });

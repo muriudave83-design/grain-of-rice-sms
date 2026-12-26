@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
+import { schoolIsLocked } from "../../utils/schoolLock";
 
 export default function Sponsorship() {
   const [data, setData] = useState([]);
@@ -19,8 +20,7 @@ export default function Sponsorship() {
   const fetchLock = async () => {
     try {
       const res = await apiClient.get("/terms");
-      const locked = res.data.some((t) => t.isLocked);
-      setIsLocked(locked);
+      setIsLocked(schoolIsLocked(res.data));
     } catch (err) {
       (void ["Failed to fetch lock:",err], console.error("School operation event: Sponsorship.jsx"));
     }

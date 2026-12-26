@@ -5,6 +5,7 @@ export default function TeachersPanel({
   teachers = [],
   onEdit,
   onArchive,
+  onRestore,
   onReset,
 }) {
   const [search, setSearch] = useState("");
@@ -96,7 +97,7 @@ export default function TeachersPanel({
                     {/* Archive (only if active) */}
                       {teacher.isArchived ? (
                         <button
-                          onClick={() => onArchive?.(teacher.id)}
+                          onClick={() => onRestore?.(teacher.id)}
                           className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
                         >
                           Restore

@@ -4,7 +4,8 @@ import UserSearch from "./UserSearch";
 export default function StudentsPanel({
   students = [],
   onEdit = () => {},
-  onArchive = () => {}, // toggle archive/restore
+  onArchive = () => {},
+  onRestore = () => {},
   onReset = () => {},
 }) {
   const [search, setSearch] = useState("");
@@ -97,7 +98,7 @@ export default function StudentsPanel({
 
                       {status === "archived" ? (
                         <button
-                          onClick={() => onArchive(user.id)}
+                          onClick={() => onRestore(user.id)}
                           className="text-green-600 text-xs hover:underline"
                         >
                           Restore

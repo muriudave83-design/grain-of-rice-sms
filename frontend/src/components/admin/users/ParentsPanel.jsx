@@ -4,7 +4,8 @@ import UserSearch from "./UserSearch";
 export default function ParentsPanel({
   parents = [],
   onEdit = () => {},
-  onArchive = () => {},   // ✅ replaced onToggle
+  onArchive = () => {},
+  onRestore = () => {},
   onReset = () => {},
 }) {
   const [search, setSearch] = useState("");
@@ -90,13 +91,20 @@ export default function ParentsPanel({
                         Edit
                       </button>
 
-                      {/* Archive (only if active) */}
-                      {isActive && (
+                      {/* Archive or restore */}
+                      {isActive ? (
                         <button
                           onClick={() => onArchive(parent.id)}
                           className="px-3 py-1 text-xs bg-red-600 text-white rounded hover:bg-red-700"
                         >
                           Archive
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() => onRestore(parent.id)}
+                          className="px-3 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                        >
+                          Restore
                         </button>
                       )}
 

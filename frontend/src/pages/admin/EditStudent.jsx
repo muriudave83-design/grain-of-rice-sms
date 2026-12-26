@@ -11,7 +11,7 @@ export default function EditStudent() {
   const [classes, setClasses] = useState([]);
 
   const [selectedParents, setSelectedParents] = useState([]);
-  const [originalParents, setOriginalParents] = useState([]); // 🔥 NEW
+  const [parentSearch, setParentSearch] = useState("");
 
   const [form, setForm] = useState({
     firstName: "",
@@ -34,8 +34,10 @@ export default function EditStudent() {
 
         const studentData = studentRes.data;
 
-        setStudent(studentData);
-        setParents(parentsRes.data || []);
+        // A parent already linked always stays in the list, first, so saving can never drop them unseen.
+        const linked = studentData.parents;
+        const linkedIds = new Set(linked.map((p) => p.id));
+        setParents([...linked, ...(parentsRes.data || []).filter((p) => !linkedIds.has(p.id))]);
         setClasses(classesRes.data || []);
 
         setForm({
@@ -45,12 +47,8 @@ export default function EditStudent() {
           classId: studentData.classId || "",
         });
 
-        if (studentData.parents) {
-          const parentIds = studentData.parents.map((p) => String(p.id));
-
-          setSelectedParents(parentIds);
-          setOriginalParents(parentIds); // 🔥 TRACK ORIGINAL
-        }
+        setSelectedParents(linked.map((p) => p.id));
+        setStudent(studentData); // last, so a page that failed to load can never be saved
 
       } catch (err) {
         (void ["Failed to load data",err], console.error("School operation event: EditStudent.jsx"));
@@ -75,52 +73,15 @@ export default function EditStudent() {
         lastName: form.lastName,
         admissionNo: form.admissionNo,
         classId: form.classId ? Number(form.classId) : null,
+        parentIds: selectedParents,
       });
-
-      // 🔥 DETECT CHANGES
-      const toAdd = selectedParents.filter(
-        (id) => !originalParents.includes(id)
-      );
-
-      const toRemove = originalParents.filter(
-        (id) => !selectedParents.includes(id)
-      );
-
-      (void ["TO ADD:",toAdd], console.info("School operation event: EditStudent.jsx"));
-      (void ["TO REMOVE:",toRemove], console.info("School operation event: EditStudent.jsx"));
-
-      // ✅ LINK NEW
-      for (const parentId of toAdd) {
-        try {
-          await apiClient.post("/admin/link-student", {
-            studentId: Number(id),
-            parentId,
-          });
-        } catch (err) {
-          (void ["Link skipped:",parentId], console.warn("School operation event: EditStudent.jsx"));
-        }
-      }
-
-      // 🔥 UNLINK REMOVED
-      for (const parentId of toRemove) {
-        try {
-          await apiClient.delete("/admin/unlink-student", {
-            data: {
-              studentId: Number(id),
-              parentId,
-            },
-          });
-        } catch (err) {
-          (void ["Unlink failed:",parentId], console.warn("School operation event: EditStudent.jsx"));
-        }
-      }
 
       alert("Student updated successfully");
       navigate("/dashboard/admin/students");
 
     } catch (err) {
       (void ["Update failed",err], console.error("School operation event: EditStudent.jsx"));
-      alert("Failed to update student");
+      alert(err?.response?.data?.message || "Failed to update student");
     } finally {
       setSaving(false);
     }
@@ -128,6 +89,9 @@ export default function EditStudent() {
 
   if (loading) return <div className="p-6">Loading...</div>;
   if (!student) return <div className="p-6">Student not found</div>;
+
+  const words = parentSearch.trim().toLowerCase();
+  const shownParents = parents.filter((p) => [p.name, p.email, p.phone].some((value) => (value || "").toLowerCase().includes(words)));
 
   return (
     <div className="p-6 max-w-xl">
@@ -201,33 +165,39 @@ export default function EditStudent() {
         </div>
 
         <div>
-          <label className="block text-sm font-medium">
-            Assign Parents
-          </label>
-
-          <select
-            multiple
-            className="w-full p-2 border rounded h-32"
-            value={selectedParents}
-            onChange={(e) => {
-              const values = Array.from(
-                e.target.selectedOptions,
-                (opt) => opt.value
-              );
-
-              setSelectedParents(values);
-            }}
-          >
-            {parents.map((p) => (
-              <option key={p.id} value={String(p.id)}>
-                {p.name} ({p.email})
-              </option>
-            ))}
-          </select>
-
-          <p className="text-xs text-gray-500 mt-1">
-            Hold Ctrl (Windows) or Cmd (Mac) to select multiple
+          <p className="block text-sm font-medium">
+            Parents ({selectedParents.length} linked)
           </p>
+
+          <input
+            type="search"
+            aria-label="Search parents"
+            placeholder="Search parents by name, email or phone"
+            value={parentSearch}
+            onChange={(e) => setParentSearch(e.target.value)}
+            className="w-full p-2 border rounded"
+          />
+
+          <div className="mt-2 max-h-48 overflow-y-auto border rounded bg-white">
+            {shownParents.map((p) => (
+              <label key={p.id} className="flex items-center gap-2 p-2 border-b last:border-b-0 text-sm">
+                <input
+                  type="checkbox"
+                  checked={selectedParents.includes(p.id)}
+                  onChange={(e) =>
+                    setSelectedParents((prev) =>
+                      e.target.checked ? [...prev, p.id] : prev.filter((parentId) => parentId !== p.id)
+                    )
+                  }
+                />
+                <span>
+                  {p.name}
+                  {(p.phone || p.email) && <span className="text-gray-500"> · {p.phone || p.email}</span>}
+                </span>
+              </label>
+            ))}
+            {shownParents.length === 0 && <p className="p-2 text-sm text-gray-500">No parents found</p>}
+          </div>
         </div>
 
         <div className="flex gap-2">

@@ -58,22 +58,19 @@ export default function AdminTeachers() {
     }
   };
 
-  // ✅ SAFE DELETE (ARCHIVE TEACHER)
-  const handleDeleteTeacher = async (id) => {
-    if (!window.confirm("Archive this teacher?")) return;
+  const changeAccess = async (teacher) => {
+    const action = teacher.isArchived ? "restore" : "archive";
+    if (!window.confirm(teacher.isArchived
+      ? `Restore ${teacher.name}? They will be able to sign in again.`
+      : `Archive ${teacher.name}? They will no longer be able to sign in.`)) return;
 
     try {
-      await apiClient.patch(`/admin/users/${id}/archive`);
-
-      // update UI instantly
-      setTeachers((prev) =>
-        prev.filter((t) => t.id !== id)
-      );
+      await apiClient.patch(`/admin/users/${teacher.id}/${action}`);
+      await fetchTeachers();
     } catch (err) {
-      (void ["Failed to archive teacher",err], console.error("School operation event: AdminTeachers.jsx"));
       alert(
         err.response?.data?.message ||
-          "Failed to archive teacher"
+          `Failed to ${action} teacher`
       );
     }
   };
@@ -147,6 +144,7 @@ export default function AdminTeachers() {
               <th className="p-3">Name</th>
               <th className="p-3">Email</th>
               <th className="p-3">Created</th>
+              <th className="p-3">Status</th>
               <th className="p-3">Actions</th>
             </tr>
           </thead>
@@ -161,14 +159,16 @@ export default function AdminTeachers() {
                   ).toLocaleDateString()}
                 </td>
 
+                <td className={`p-3 text-sm ${t.isArchived ? "text-red-600" : "text-green-600"}`}>
+                  {t.isArchived ? "Archived" : t.isActive ? "Active" : "Inactive"}
+                </td>
+
                 <td className="p-3">
                   <button
-                    onClick={() =>
-                      handleDeleteTeacher(t.id)
-                    }
-                    className="px-3 py-1 bg-red-600 text-white text-xs rounded hover:bg-red-700"
+                    onClick={() => changeAccess(t)}
+                    className={`px-3 py-1 text-white text-xs rounded ${t.isArchived ? "bg-green-600 hover:bg-green-700" : "bg-red-600 hover:bg-red-700"}`}
                   >
-                    Archive
+                    {t.isArchived ? "Restore" : "Archive"}
                   </button>
                 </td>
               </tr>
@@ -177,7 +177,7 @@ export default function AdminTeachers() {
             {teachers.length === 0 && (
               <tr>
                 <td
-                  colSpan="4"
+                  colSpan="5"
                   className="p-4 text-center text-gray-500"
                 >
                   No teachers found

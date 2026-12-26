@@ -227,40 +227,6 @@ export default function AdminSubjects() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {/* WEIGHT */}
-                <input
-                  type="number"
-                  min="0"
-                  step="0.1"
-                  value={s.weight ?? 0}
-                  className="w-20 border p-1 text-center"
-                  onChange={(e) => {
-                    const newWeight = e.target.value;
-
-                    setSubjects((prev) =>
-                      prev.map((cat) =>
-                        cat.id === s.id
-                          ? { ...cat, weight: newWeight }
-                          : cat
-                      )
-                    );
-                  }}
-                  onBlur={async () => {
-                    try {
-                      await apiClient.put(
-                        `/assignment-categories/${s.id}`,
-                        { weight: Number(s.weight) }
-                      );
-                    } catch (err) {
-                      (void ["Failed to update weight",err], console.error("School operation event: AdminSubjects.jsx"));
-                    }
-                  }}
-                />
-
-                <span className="text-sm text-gray-500">
-                  Weight
-                </span>
-
                 {/* ASSIGN */}
                 <button
                   onClick={() => openAssignTeacher(s)}

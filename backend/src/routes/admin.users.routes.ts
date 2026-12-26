@@ -9,6 +9,7 @@ import { requireRole } from "../middlewares/rolesMiddleware";
 import {
   listUsers,
   archiveUser,
+  restoreUser,
   updateUser,
 } from "../controllers/admin.users.controller";
 import { hashPassword, normalizeEmail } from "../utils/password";
@@ -80,6 +81,16 @@ router.patch(
   authenticate,
   requireRole(["ADMIN"]),
   archiveUser
+);
+
+/**
+ * PATCH /api/admin/users/:id/restore
+ */
+router.patch(
+  "/users/:id/restore",
+  authenticate,
+  requireRole(["ADMIN"]),
+  restoreUser
 );
 
 /**
