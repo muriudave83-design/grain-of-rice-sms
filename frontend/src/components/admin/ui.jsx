@@ -62,7 +62,7 @@ export function StatCard({ label, value, note, icon, tone = "blue", to }) {
       {note && <p className="mt-1 text-sm text-slate-500">{note}</p>}
     </>
   );
-  const look = "block min-w-0 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
+  const look = "block min-w-0 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm md:p-5";
   return to
     ? <Link to={to} className={`${look} transition hover:border-blue-300 hover:shadow focus:outline-none focus:ring-2 focus:ring-blue-500`}>{body}</Link>
     : <div className={look}>{body}</div>;

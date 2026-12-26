@@ -66,7 +66,7 @@ function AttendanceChart({ days }) {
         {SERIES.map((series) => <li key={series.key} className="flex items-center gap-2"><span className={`h-2.5 w-2.5 rounded-sm ${series.color}`} />{series.label}</li>)}
       </ul>
       <div className="grid grid-cols-5 border-b border-slate-200">
-        {days.map((day) => {
+        {days.map((day, index) => {
           const words = day.marked ? `${longDay(day.date)}: ${day.present} present, ${day.absent} absent, ${day.unfinished} not fully marked` : `${longDay(day.date)}: no full register`;
           return (
             <div key={day.date} tabIndex={0} role="img" aria-label={words} className="group relative flex h-48 flex-col items-center justify-end rounded-t-lg hover:bg-slate-50 focus:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-blue-500">
@@ -78,7 +78,7 @@ function AttendanceChart({ days }) {
                   </span>
                 </>
               ) : <span className="mb-3 px-1 text-center text-xs text-slate-500">No full register</span>}
-              <span className="pointer-events-none absolute bottom-full left-1/2 z-10 hidden w-44 -translate-x-1/2 translate-y-8 rounded-lg border border-slate-200 bg-white p-3 text-left text-xs shadow-lg group-hover:block group-focus:block">
+              <span className={`pointer-events-none absolute bottom-full ${index === 0 ? "left-0" : index === 4 ? "right-0" : "left-1/2 -translate-x-1/2"} z-10 hidden w-44 translate-y-8 rounded-lg border border-slate-200 bg-white p-3 text-left text-xs shadow-lg group-hover:block group-focus:block`}>
                 <span className="mb-1 block text-slate-500">{longDay(day.date)}</span>
                 {SERIES.map((series) => <span key={series.key} className="flex items-center gap-2 py-0.5 text-slate-600"><span className={`h-0.5 w-3 ${series.color}`} /><b className="tabular-nums text-slate-900">{day[series.key]}</b>{series.label}</span>)}
               </span>
@@ -203,7 +203,7 @@ export default function AdminDashboard() {
         {term && <TermCard term={term} />}
       </PageHeader>
 
-      <div className="mb-6 grid grid-cols-1 gap-4 min-[420px]:grid-cols-2 xl:grid-cols-4">
+      <div className="mb-6 grid grid-cols-2 gap-3 md:gap-4 xl:grid-cols-4">
         <StatCard label="Pupils" icon={GraduationCap} to={`${ADMIN}/students`} value={value("students", pupils, () => count(pupils.length))} note={rooms ? `In ${plural(rooms.filter((room) => room.count).length, "class", "classes")}` : null} />
         <StatCard label="Teachers" icon={Presentation} to={`${ADMIN}/teachers`} value={value("users", teachers, () => count(teachers.length))} note={teachers ? "With an active account" : null} />
         <StatCard label="Attendance" icon={CalendarCheck} tone="emerald" to={`${ADMIN}/attendance`}
