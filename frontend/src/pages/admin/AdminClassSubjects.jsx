@@ -67,7 +67,7 @@ export default function AdminClassSubjects() {
   return (
     <div>
       <h1 className="mb-1 text-xl font-semibold">
-        Class Subject Assignment
+        Class subjects
       </h1>
       <p className="mb-4 text-sm text-slate-600">Choose which subjects each class takes.</p>
 

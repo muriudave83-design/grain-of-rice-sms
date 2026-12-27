@@ -19,6 +19,10 @@ import { getTeacherPermanentDeletePreview, permanentlyDeleteTeacher } from "../s
 
 const router = Router();
 
+/** The optional details of a parent, as typed on the parent form. */
+const contactDetails = (body: any) =>
+  Object.fromEntries(["phone", "address", "city", "relationship", "notes"].flatMap((key) => (typeof body?.[key] === "string" && body[key].trim() ? [[key, body[key].trim()]] : [])));
+
 /**
  * Utility: Generate temporary password
  */
@@ -350,6 +354,7 @@ router.post(
             create: {
               name,
               email, // keep consistent
+              ...contactDetails(req.body),
             },
           },
         },
@@ -366,6 +371,39 @@ router.post(
     } catch (error: any) {
 
       return res.status(400).json({ message: error.message });
+    }
+  }
+);
+
+/** Gives a sign-in to a parent who was added without one. Their details and children stay as they are. */
+router.post(
+  "/parents/:id/sign-in",
+  authenticate,
+  requireRole(["ADMIN"]),
+  async (req, res) => {
+    try {
+      const parent = await prisma.parent.findUnique({ where: { id: String(req.params.id) } });
+      if (!parent || parent.isArchived) return res.status(404).json({ message: "Parent not found" });
+      if (parent.userId) return res.status(409).json({ message: "This parent already has a sign-in." });
+
+      const email = normalizeEmail(typeof req.body.email === "string" && req.body.email ? req.body.email : parent.email || "");
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return res.status(400).json({ message: "Save an email address for this parent first." });
+      if (await prisma.user.findUnique({ where: { email }, select: { id: true } })) return res.status(409).json({ message: "Someone already signs in with this email address." });
+
+      const password = await bcrypt.hash(generateTempPassword(), 10);
+      const user = await prisma.$transaction(async (tx) => {
+        const created = await tx.user.create({
+          data: { name: parent.name, email, password, role: "PARENT", mustChangePassword: true },
+          select: { id: true, name: true, email: true },
+        });
+        const linked = await tx.parent.updateMany({ where: { id: parent.id, userId: null }, data: { userId: created.id, email } });
+        if (linked.count !== 1) throw new Error("This parent already has a sign-in.");
+        return created;
+      });
+      return res.status(201).json({ ...user, ...(await issueAccountAccess(prisma, user.id, "ACTIVATE", req.user!.id)) });
+    } catch (error) {
+      console.error("School operation event: admin.users.routes.ts");
+      return res.status(500).json({ message: "The sign-in could not be made. Reload the page before trying again." });
     }
   }
 );

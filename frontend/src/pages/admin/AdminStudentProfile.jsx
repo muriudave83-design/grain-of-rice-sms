@@ -1,60 +1,117 @@
-import { useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useCallback, useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import apiClient from "../../services/apiClient";
-import { formatDate, inWords } from "../../utils/adminDisplay";
+import { formatDate, formatDateTime, fullName, inWords } from "../../utils/adminDisplay";
+import PupilDetails from "./PupilDetails";
 
+const TABS = ["Details", "Attendance", "Fees", "Sponsors", "Discipline", "Notes and health"];
+
+/** Everything about one pupil on one page. */
 export default function AdminStudentProfile() {
   const { id } = useParams();
+  return <Pupil key={id} id={id} />;
+}
 
-  const [student, setStudent] = useState(null);
-  const [tab, setTab] = useState("fees");
+function Pupil({ id }) {
+  const navigate = useNavigate();
+  const [pupil, setPupil] = useState(null);
+  const [record, setRecord] = useState(null);
+  const [error, setError] = useState("");
+  const [tab, setTab] = useState(TABS[0]);
 
-  useEffect(() => {
-    fetchStudent();
-  }, [id]);
+  const loadPupil = useCallback(() => apiClient.get(`/admin/students/${id}`).then(({ data }) => setPupil(data)).catch(() => setError("This pupil could not be found. A pupil who has left is on the Archived page.")), [id]);
+  const loadRecord = useCallback(() => apiClient.get(`/students/${id}/details`).then(({ data }) => setRecord(data)).catch(() => setError("Attendance and notes could not be loaded. Reload the page.")), [id]);
+  useEffect(() => { loadPupil(); loadRecord(); }, [loadPupil, loadRecord]);
 
-  const fetchStudent = async () => {
+  if (!pupil) return <p>{error || "Loading…"}</p>;
+
+  const archive = async () => {
+    if (!window.confirm(`Archive ${fullName(pupil)}?\n\nThey leave the class lists and can no longer sign in. Their records are kept, and you can restore them from the Archived page.`)) return;
     try {
-      const res = await apiClient.get(`/students/${id}`);
-      setStudent(res.data);
-    } catch (err) {
-      (void ["Failed to fetch student:",err], console.error("School operation event: AdminStudentProfile.jsx"));
+      await apiClient.delete(`/admin/students/${id}`);
+      navigate("/dashboard/admin/students");
+    } catch {
+      window.alert("The pupil could not be archived.");
     }
   };
 
-  if (!student) return <div className="p-6">Loading...</div>;
-
   return (
     <div>
-      {/* HEADER */}
-      <h1 className="text-2xl font-bold">
-        {student.firstName} {student.lastName}
-      </h1>
-      <p className="text-gray-500 mb-4">
-        Admission number: {student.admissionNo}
-      </p>
+      <Link to="/dashboard/admin/students" className="text-sm text-blue-700 underline">← Back to Pupils</Link>
+      <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold">{fullName(pupil)}</h1>
+          <p className="text-sm text-slate-600">Admission number {pupil.admissionNo} · {pupil.className}</p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to={`/dashboard/admin/reports/${id}`} className="btn btn-plain">Report</Link>
+          <button type="button" className="btn btn-danger" onClick={archive}>Archive</button>
+        </div>
+      </div>
+      {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
 
-      {/* TABS */}
-      <div className="mb-6 flex flex-wrap gap-2 border-b pb-2">
-        {["fees", "discipline", "sponsorship"].map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 capitalize ${
-              tab === t
-                ? "border-b-2 border-blue-500 font-bold"
-                : "text-gray-500"
-            }`}
-          >
-            {t}
-          </button>
-        ))}
+      <div className="my-4 flex flex-wrap gap-2">
+        {TABS.map((name) => <button key={name} type="button" aria-pressed={tab === name} onClick={() => setTab(name)} className={`btn ${tab === name ? "btn-main" : "btn-plain"}`}>{name}</button>)}
       </div>
 
-      {/* CONTENT */}
-      {tab === "fees" && <FeesTab studentId={id} />}
-      {tab === "discipline" && <DisciplineTab studentId={id} />}
-      {tab === "sponsorship" && <SponsorshipTab studentId={id} />}
+      {tab === "Details" && <PupilDetails id={id} onSaved={loadPupil} />}
+      {tab === "Attendance" && <AttendanceTab record={record} />}
+      {tab === "Fees" && <FeesTab studentId={id} />}
+      {tab === "Sponsors" && <SponsorshipTab studentId={id} />}
+      {tab === "Discipline" && <DisciplineTab studentId={id} />}
+      {tab === "Notes and health" && (record ? <NotesTab id={id} record={record} onSaved={loadRecord} /> : <p>Loading…</p>)}
+    </div>
+  );
+}
+
+function AttendanceTab({ record }) {
+  if (!record) return <p>Loading…</p>;
+  const rows = [["Days present", record.present], ["Days absent", record.absent], ["Days not fully marked", record.attendanceIncompleteDays], ["Attendance rate", record.attendanceRate === null ? "Not known yet" : `${record.attendanceRate}%`]];
+  return (
+    <div className="max-w-xl rounded border bg-white p-4 text-sm">
+      <dl className="divide-y">{rows.map(([label, value]) => <div key={label} className="flex justify-between gap-3 py-2"><dt>{label}</dt><dd className="font-semibold">{value}</dd></div>)}</dl>
+      <p className="mt-2 text-slate-600">Only submitted registers are counted. For each day, see <Link to="/dashboard/admin/attendance-reports" className="text-blue-700 underline">Attendance reports</Link>.</p>
+    </div>
+  );
+}
+
+function NotesTab({ id, record, onSaved }) {
+  const [note, setNote] = useState("");
+  const [health, setHealth] = useState(record.healthNotes);
+  const [message, setMessage] = useState("");
+  const save = async (action, done) => {
+    try {
+      await action();
+      setMessage(done);
+      await onSaved();
+      return true;
+    } catch {
+      setMessage("This was not saved. Try again.");
+      return false;
+    }
+  };
+  const addNote = async (event) => {
+    event.preventDefault();
+    if (await save(() => apiClient.post(`/students/${id}/contact-log`, { message: note.trim() }), "The note was saved.")) setNote("");
+  };
+
+  return (
+    <div className="grid max-w-4xl gap-4 lg:grid-cols-2">
+      <p role="status" className="text-sm font-medium lg:col-span-2">{message}</p>
+      <form onSubmit={addNote} className="rounded border bg-white p-4">
+        <h2 className="font-semibold">Contact with parents</h2>
+        <label className="field-label mt-2">New note<input required className="field" value={note} onChange={(event) => setNote(event.target.value)} /></label>
+        <button type="submit" className="btn btn-main mt-2" disabled={!note.trim()}>Save note</button>
+        <ul className="mt-3 divide-y text-sm">
+          {record.logs.map((log) => <li key={log.id} className="py-2">{log.message}<span className="block text-xs text-slate-500">{formatDateTime(log.createdAt)}</span></li>)}
+          {!record.logs.length && <li className="text-slate-500">No notes yet</li>}
+        </ul>
+      </form>
+      <form onSubmit={(event) => { event.preventDefault(); save(() => apiClient.put(`/students/${id}/health`, { healthNotes: health }), "The health notes were saved."); }} className="rounded border bg-white p-4">
+        <h2 className="font-semibold">Health</h2>
+        <label className="field-label mt-2">Health notes, such as allergies or medication<textarea rows={5} className="field" value={health} onChange={(event) => setHealth(event.target.value)} /></label>
+        <button type="submit" className="btn btn-main mt-2">Save health notes</button>
+      </form>
     </div>
   );
 }
@@ -88,7 +145,7 @@ function FeesTab({ studentId }) {
 
   return (
     <div>
-      <h2 className="font-bold mb-2">Fees</h2>
+      <h2 className="mb-2 font-semibold">Fees</h2>
 
       {/* FILTER */}
       <label className="block mb-2">
@@ -104,13 +161,14 @@ function FeesTab({ studentId }) {
         <p className="text-gray-500">No fee records</p>
       ) : (
         fees.map((f) => (
-          <div key={f.id} className="border p-3 mb-2">
+          <div key={f.id} className="mb-2 max-w-xl rounded border bg-white p-3">
             <p>Total: {f.amount}</p>
             <p>Paid: {f.paid}</p>
             <p>Balance: {f.amount - f.paid}</p>
           </div>
         ))
       )}
+      <p className="mt-3 text-sm"><Link to="/dashboard/admin/fees" className="text-blue-700 underline">Add or change fees</Link></p>
     </div>
   );
 }
@@ -158,7 +216,7 @@ function DisciplineTab({ studentId }) {
 
   return (
     <div>
-      <h2 className="font-bold mb-2">Discipline</h2>
+      <h2 className="mb-2 font-semibold">Discipline</h2>
 
       {/* TERM FILTER */}
       <select
@@ -183,7 +241,7 @@ function DisciplineTab({ studentId }) {
         <p className="text-gray-500">No discipline records</p>
       ) : (
         records.map((r) => (
-          <div key={r.id} className="border p-3 mb-2">
+          <div key={r.id} className="mb-2 max-w-xl rounded border bg-white p-3">
             <p className="font-semibold">{r.type}</p>
             <p>{r.notes || "-"}</p>
             <p className="text-sm text-gray-500">
@@ -192,6 +250,7 @@ function DisciplineTab({ studentId }) {
           </div>
         ))
       )}
+      <p className="mt-3 text-sm"><Link to="/dashboard/admin/discipline" className="text-blue-700 underline">Add or change discipline records</Link></p>
     </div>
   );
 }
@@ -225,7 +284,7 @@ function SponsorshipTab({ studentId }) {
 
   return (
     <div>
-      <h2 className="font-bold mb-2">Sponsorship</h2>
+      <h2 className="mb-2 font-semibold">Sponsors</h2>
 
       {/* 🔥 TYPE FILTER */}
       <select
@@ -240,10 +299,10 @@ function SponsorshipTab({ studentId }) {
       </select>
 
       {data.length === 0 ? (
-        <p className="text-gray-500">No sponsorship records</p>
+        <p className="text-gray-500">No sponsors</p>
       ) : (
         data.map((s) => (
-          <div key={s.id} className="border p-3 mb-2">
+          <div key={s.id} className="mb-2 max-w-xl rounded border bg-white p-3">
             <p className="font-semibold">
               {s.sponsor?.name || "Unknown Sponsor"}
             </p>
@@ -251,6 +310,7 @@ function SponsorshipTab({ studentId }) {
           </div>
         ))
       )}
+      <p className="mt-3 text-sm"><Link to="/dashboard/admin/sponsorship" className="text-blue-700 underline">Add or change sponsors</Link></p>
     </div>
   );
 }

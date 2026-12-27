@@ -188,7 +188,7 @@ export default function AdminTeacherSubjectAssignments() {
   return (
     <div className="space-y-6">
       <h1 className="text-xl font-semibold">
-        Teacher Assignments
+        Subject teachers
       </h1>
 
       <form

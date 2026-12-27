@@ -3,6 +3,43 @@ import api from "../../services/apiClient";
 import { formatDate } from "../../utils/adminDisplay";
 import { useNavigate } from "react-router-dom";
 
+const TABS = [["students", "Pupils"], ["teachers", "Teachers"], ["parents", "Parents"], ["classes", "Classes"], ["subjects", "Subjects"]];
+
+/** Archived classes or subjects: a name and a Restore button. */
+function NamedList({ load, restore, empty, note }) {
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState("");
+  const refresh = useCallback(() => load().then(setRows).catch(() => setError("The list could not be loaded. Reload the page.")), [load]);
+  useEffect(() => { refresh(); }, [refresh]);
+  const bringBack = async (row) => {
+    if (!window.confirm(`Restore ${row.name}?`)) return;
+    try {
+      setError("");
+      await api.patch(restore(row.id));
+      await refresh();
+    } catch (err) {
+      setError(err?.response?.data?.message || "Nothing was restored.");
+    }
+  };
+  return (
+    <div>
+      {note && <p className="mb-3 text-sm text-slate-600">{note}</p>}
+      {error && <p role="alert" className="mb-3 text-sm text-red-700">{error}</p>}
+      <ul className="divide-y rounded-lg border bg-white text-sm">
+        {(rows || []).map((row) => (
+          <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 p-3">
+            <span className="font-medium">{row.name}{row.code ? ` (${row.code})` : ""}</span>
+            <button type="button" className="btn btn-plain" onClick={() => bringBack(row)}>Restore</button>
+          </li>
+        ))}
+        {!rows?.length && <li className="p-4 text-slate-500">{rows ? empty : "Loading…"}</li>}
+      </ul>
+    </div>
+  );
+}
+const loadClasses = () => api.get("/admin/classes?includeArchived=true").then(({ data }) => data.filter((row) => row.isArchived));
+const loadSubjects = () => api.get("/admin/archived/subjects").then(({ data }) => data);
+
 export default function AdminArchived() {
   const navigate = useNavigate();
   // ✅ NEW STATE
@@ -106,38 +143,9 @@ export default function AdminArchived() {
 
       {/* ✅ TABS */}
       <div className="mb-4 flex flex-wrap gap-2">
-        <button
-          onClick={() => setActiveTab("students")}
-          className={`btn ${
-            activeTab === "students"
-              ? "btn-main"
-              : "btn-plain"
-          }`}
-        >
-          Pupils
-        </button>
-
-        <button
-          onClick={() => setActiveTab("teachers")}
-          className={`btn ${
-            activeTab === "teachers"
-              ? "btn-main"
-              : "btn-plain"
-          }`}
-        >
-          Teachers
-        </button>
-
-        <button
-          onClick={() => setActiveTab("parents")}
-          className={`btn ${
-            activeTab === "parents"
-              ? "btn-main"
-              : "btn-plain"
-          }`}
-        >
-          Parents
-        </button>
+        {TABS.map(([key, label]) => (
+          <button key={key} type="button" aria-pressed={activeTab === key} onClick={() => setActiveTab(key)} className={`btn ${activeTab === key ? "btn-main" : "btn-plain"}`}>{label}</button>
+        ))}
       </div>
 
       {/* ===============================
@@ -282,6 +290,8 @@ export default function AdminArchived() {
           )}
         </div>
       )}
+      {activeTab === "classes" && <NamedList load={loadClasses} restore={(id) => `/admin/classes/${id}/restore`} empty="No archived classes" note="A restored class is back in the class lists. To delete an archived class and its data, use Show archived classes on the Classes page." />}
+      {activeTab === "subjects" && <NamedList load={loadSubjects} restore={(id) => `/admin/subjects/${id}/restore`} empty="No archived subjects" />}
     </div>
   );
 }

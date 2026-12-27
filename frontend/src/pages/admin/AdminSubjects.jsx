@@ -275,9 +275,9 @@ export default function AdminSubjects() {
               <form onSubmit={submitTeacherAssignment} className="mt-5 space-y-4">
                 {assignmentClasses.length === 0 && !assignmentError ? (
                   <div className="rounded border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
-                    <p>This subject is not assigned to any class yet. Configure it under Class Subject Assignment first.</p>
+                    <p>This subject is not assigned to any class yet. Add it under Class subjects first.</p>
                     <Link to="/dashboard/admin/class-subjects" className="mt-2 inline-block font-medium underline">
-                      Open Class Subject Assignment
+                      Open Class subjects
                     </Link>
                   </div>
                 ) : (

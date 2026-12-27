@@ -15,33 +15,28 @@ import StudentLayout from "@/layouts/StudentLayout";
 // ADMIN PAGES
 // =======================
 import Dashboard from "../pages/admin/AdminDashboardPage";
-import Teachers from "../pages/admin/Teachers";
 import Classes from "../pages/admin/Classes";
 import Grades from "../pages/admin/Grades";
-import Exams from "../pages/admin/Exams";
 import Fees from "../pages/admin/Fees";
-import Payments from "../pages/admin/Payments";
 
 // ✅ NEW: FINANCIAL / DISCIPLINE MODULES
 import Sponsorship from "../pages/admin/Sponsorship";
 import Discipline from "../pages/admin/Discipline";
 import AdminStudentProfile from "../pages/admin/AdminStudentProfile";
 
-import UsersPage from "../pages/admin/UsersPage";
 import AdminStudents from "../pages/admin/AdminStudents";
 import AdminClassStudents from "../pages/admin/AdminClassStudents";
-import AdminTeachers from "../pages/admin/AdminTeachers";
 import AdminSubjects from "../pages/admin/AdminSubjects";
 import AdminCategories from "../pages/admin/AdminCategories";
 import AdminTeacherSubjectAssignments from "../pages/admin/AdminTeacherSubjectAssignments";
 import AdminClassSubjects from "../pages/admin/AdminClassSubjects";
-import AdminAttendanceOverview from "../pages/admin/attendance/AdminAttendanceOverview";
 import AdminAttendanceClass from "../pages/admin/attendance/AdminAttendanceClass";
 import AdminAuditLogs from "../pages/admin/audit/AdminAuditLogs";
-import AttendanceAnalytics from "../pages/admin/AttendanceAnalytics";
+import AdminSection from "../pages/admin/AdminSection";
+import StaffPage from "../pages/admin/StaffPage";
+import ParentForm from "../pages/admin/ParentForm";
 import AdminArchived from "../pages/admin/AdminArchived";
 import ArchivedStudentProfile from "../pages/admin/ArchivedStudentProfile";
-import EditStudent from "../pages/admin/EditStudent";
 import AttendancePage from "../pages/admin/AttendancePage";
 import AdminReportsPage from "../pages/admin/AdminReportsPage";
 import AttendanceReport from "../pages/admin/AttendanceReport";
@@ -51,8 +46,6 @@ import AdminTeachingGroups from "../pages/admin/AdminTeachingGroups";
 
 // ✅ NEW: PARENTS PAGES
 import ParentsPage from "../pages/admin/ParentsPage";
-import CreateParentPage from "../pages/admin/CreateParentPage";
-import EditParentPage from "../pages/admin/EditParentPage";
 
 // =======================
 // TEACHER PAGES
@@ -212,112 +205,65 @@ function RoutedApp() {
             }
           >
         <Route element={<AdminLayout />}>
-
           <Route path="/admin" element={<Navigate to="/dashboard/admin" replace />} />
-
           <Route path="/dashboard/admin" element={<Dashboard />} />
-
           <Route path="/dashboard/admin/student-access" element={<StudentAccess />} />
-          <Route path="/dashboard/admin/publish-results" element={<PublishResults />} />
-          <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}><Route path="/dashboard/admin/academic-rollover" element={<AcademicRollover />} /></Route>
-          <Route path="/dashboard/admin/students" element={<AdminStudents />} />
-          {/* 🔥 STUDENT PROFILE */}
-          <Route path="/dashboard/admin/students/:id" element={<AdminStudentProfile />} />
-          <Route path="/dashboard/admin/teachers" element={<AdminTeachers />} />
-
-          {/* ✅ PARENTS */}
-          <Route path="/dashboard/admin/parents" element={<ParentsPage />} />
-          <Route path="/dashboard/admin/parents/new" element={<CreateParentPage />} />
-          <Route path="/dashboard/admin/parents/:id" element={<EditParentPage />} />
-
           <Route path="/dashboard/admin/classes" element={<Classes />} />
-
-          <Route
-            path="/dashboard/admin/classes/:classId/students"
-            element={<AdminClassStudents />}
-          />
-
-          <Route path="/dashboard/admin/grades" element={<Grades />} />
-          <Route path="/dashboard/admin/exams" element={<Exams />} />
-
-          {/* ✅ FINANCIAL */}
-          <Route path="/dashboard/admin/fees" element={<Fees />} />
-          <Route path="/dashboard/admin/payments" element={<Payments />} />
-
-          {/* ✅ NEW: SPONSORSHIP */}
-          <Route path="/dashboard/admin/sponsorship" element={<Sponsorship />} />
-
-          {/* ✅ NEW: DISCIPLINE */}
+          <Route path="/dashboard/admin/classes/:classId/students" element={<AdminClassStudents />} />
           <Route path="/dashboard/admin/discipline" element={<Discipline />} />
+          <Route path="/dashboard/admin/terms" element={<TermManagement />} />
 
-          <Route path="/dashboard/admin/users" element={<UsersPage />} />
-          <Route path="/dashboard/admin/subjects" element={<AdminSubjects />} />
-          <Route path="/dashboard/admin/categories" element={<AdminCategories />} />
+          <Route element={<AdminSection name="people" />}>
+            <Route path="/dashboard/admin/students" element={<AdminStudents />} />
+            <Route path="/dashboard/admin/students/:id" element={<AdminStudentProfile />} />
+            <Route path="/dashboard/admin/parents" element={<ParentsPage />} />
+            <Route path="/dashboard/admin/parents/new" element={<ParentForm />} />
+            <Route path="/dashboard/admin/parents/:id" element={<ParentForm />} />
+            <Route path="/dashboard/admin/teachers" element={<StaffPage key="TEACHER" role="TEACHER" />} />
+            <Route path="/dashboard/admin/administrators" element={<StaffPage key="ADMIN" role="ADMIN" />} />
+          </Route>
 
-          <Route
-            path="/dashboard/admin/teacher-subjects"
-            element={<AdminTeacherSubjectAssignments />}
-          />
+          <Route element={<AdminSection name="teaching" />}>
+            <Route path="/dashboard/admin/subjects" element={<AdminSubjects />} />
+            <Route path="/dashboard/admin/class-subjects" element={<AdminClassSubjects />} />
+            <Route path="/dashboard/admin/teacher-subjects" element={<AdminTeacherSubjectAssignments />} />
+            <Route path="/dashboard/admin/teaching-groups" element={<AdminTeachingGroups />} />
+            <Route path="/dashboard/admin/categories" element={<AdminCategories />} />
+          </Route>
 
-          <Route
-            path="/dashboard/admin/class-subjects"
-            element={<AdminClassSubjects />}
-          />
+          <Route element={<AdminSection name="attendance" />}>
+            <Route path="/dashboard/admin/attendance" element={<AttendancePage />} />
+            <Route path="/dashboard/admin/attendance/:classId" element={<AdminAttendanceClass />} />
+            <Route path="/dashboard/admin/attendance-reports" element={<AttendanceReport />} />
+          </Route>
 
-          <Route
-            path="/dashboard/admin/attendance"
-            element={<AttendancePage />}
-          />
+          <Route element={<AdminSection name="fees" />}>
+            <Route path="/dashboard/admin/fees" element={<Fees />} />
+            <Route path="/dashboard/admin/sponsorship" element={<Sponsorship />} />
+          </Route>
 
-          <Route
-            path="/dashboard/admin/attendance-analytics"
-            element={<AttendanceAnalytics />}
-          />
-
-          <Route
-            path="/dashboard/admin/attendance/:classId"
-            element={<AdminAttendanceClass />}
-          />
-
-          <Route
-            path="/dashboard/admin/audit-logs"
-            element={<AdminAuditLogs />}
-          />
+          <Route element={<AdminSection name="results" />}>
+            <Route path="/dashboard/admin/grades" element={<Grades />} />
+            <Route path="/dashboard/admin/publish-results" element={<PublishResults />} />
+            <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+              <Route path="/dashboard/admin/reports" element={<AdminReportsPage />} />
+              <Route path="/dashboard/admin/reports/:studentId" element={<StudentReportCardView />} />
+            </Route>
+          </Route>
 
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+            <Route path="/dashboard/admin/academic-rollover" element={<AcademicRollover />} />
             <Route path="/dashboard/admin/archived" element={<AdminArchived />} />
             <Route path="/dashboard/admin/archived/students/:studentId" element={<ArchivedStudentProfile />} />
+            <Route path="/dashboard/admin/audit-logs" element={<AdminAuditLogs />} />
           </Route>
 
-          <Route
-            path="/dashboard/admin/students/:id/edit"
-            element={<EditStudent />}
-          />
-
-          {/* ✅ REPORTS */}
-          <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
-            <Route
-              path="/dashboard/admin/reports"
-              element={<AdminReportsPage />}
-            />
-            <Route
-              path="/dashboard/admin/reports/:studentId"
-              element={<StudentReportCardView />}
-            />
-          </Route>
-
-          <Route
-            path="/dashboard/admin/terms"
-            element={<TermManagement />}
-          />
-
-          <Route path="/dashboard/admin/teaching-groups" element={<AdminTeachingGroups />} />
-
-          <Route
-            path="/dashboard/admin/attendance-reports"
-            element={<AttendanceReport />}
-          />
-
+          {/* Old addresses that people may have saved. */}
+          <Route path="/dashboard/admin/users" element={<Navigate to="/dashboard/admin/teachers" replace />} />
+          <Route path="/dashboard/admin/students/:id/edit" element={<Navigate to=".." relative="path" replace />} />
+          <Route path="/dashboard/admin/attendance-analytics" element={<Navigate to="/dashboard/admin/attendance" replace />} />
+          <Route path="/dashboard/admin/payments" element={<Navigate to="/dashboard/admin/fees" replace />} />
+          <Route path="/dashboard/admin/exams" element={<Navigate to="/dashboard/admin/grades" replace />} />
         </Route>
       </Route>
 

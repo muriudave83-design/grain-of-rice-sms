@@ -28,7 +28,7 @@ export default function PrivateLink({ link, onClose }) {
         <button type="button" onClick={onClose} className="rounded border border-slate-400 bg-white px-4 py-2">I have sent it, hide</button>
         <span role="status">{copied}</span>
       </div>
-      <p className="mt-3">If the time runs out, make a new link on the Pupil accounts page, under “Staff and parent sign-in links”.</p>
+      <p className="mt-3">If the time runs out, open this person again and make a new password link.</p>
     </section>
   );
 }

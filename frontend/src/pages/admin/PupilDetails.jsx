@@ -1,11 +1,8 @@
-import { useParams, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
 import apiClient from "../../services/apiClient";
 
-export default function EditStudent() {
-  const { id } = useParams();
-  const navigate = useNavigate();
-
+/** The Details tab of the pupil page: name, admission number, class and parents. */
+export default function PupilDetails({ id, onSaved }) {
   const [student, setStudent] = useState(null);
   const [parents, setParents] = useState([]);
   const [classes, setClasses] = useState([]);
@@ -22,6 +19,7 @@ export default function EditStudent() {
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
 
   useEffect(() => {
     const fetchData = async () => {
@@ -51,8 +49,8 @@ export default function EditStudent() {
         setStudent(studentData); // last, so a page that failed to load can never be saved
 
       } catch (err) {
-        (void ["Failed to load data",err], console.error("School operation event: EditStudent.jsx"));
-        alert("Failed to load student");
+        (void ["Failed to load data",err], console.error("School operation event: PupilDetails.jsx"));
+        alert("The pupil could not be loaded");
       } finally {
         setLoading(false);
       }
@@ -65,6 +63,7 @@ export default function EditStudent() {
     e.preventDefault();
 
     try {
+      setSaved(false);
       setSaving(true);
 
       // ✅ Update student
@@ -76,12 +75,12 @@ export default function EditStudent() {
         parentIds: selectedParents,
       });
 
-      alert("The pupil was saved.");
-      navigate("/dashboard/admin/students");
+      setSaved(true);
+      onSaved();
 
     } catch (err) {
-      (void ["Update failed",err], console.error("School operation event: EditStudent.jsx"));
-      alert(err?.response?.data?.message || "Failed to update student");
+      (void ["Update failed",err], console.error("School operation event: PupilDetails.jsx"));
+      alert(err?.response?.data?.message || "The pupil could not be saved");
     } finally {
       setSaving(false);
     }
@@ -95,17 +94,6 @@ export default function EditStudent() {
 
   return (
     <div className="max-w-xl">
-      <h1 className="text-xl font-semibold mb-4">
-        Edit {student.firstName} {student.lastName}
-      </h1>
-
-      <button
-        onClick={() => navigate("/dashboard/admin/students")}
-        className="mb-4 text-sm text-blue-700 underline"
-      >
-        ← Back to Pupils
-      </button>
-
       <form onSubmit={handleSubmit} className="space-y-4">
 
         <label className="field-label">First name
@@ -205,15 +193,9 @@ export default function EditStudent() {
             {saving ? "Saving..." : "Save changes"}
           </button>
 
-          <button
-            type="button"
-            onClick={() => navigate("/dashboard/admin/students")}
-            className="btn btn-plain"
-          >
-            Cancel
-          </button>
         </div>
 
+        {saved && !saving && <p role="status" className="text-sm font-medium text-green-700">The changes were saved.</p>}
       </form>
     </div>
   );

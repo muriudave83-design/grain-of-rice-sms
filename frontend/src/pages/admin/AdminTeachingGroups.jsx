@@ -28,7 +28,7 @@ export default function AdminTeachingGroups() {
   };
   const setActive = async (group, active) => { try { await apiClient.patch(`/admin/teaching-groups/${group.id}/status`, { active }); await load(); } catch (error) { toast.error(error.message); } };
 
-  return <div className="space-y-6"><header><h1 className="text-xl font-semibold">Teaching Groups</h1><p className="text-sm text-slate-600">Join classes that are taught a subject together. Marks and reports stay separate for each class.</p></header>
+  return <div className="space-y-6"><header><h1 className="text-xl font-semibold">Teaching groups</h1><p className="text-sm text-slate-600">Join classes that are taught a subject together. Marks and reports stay separate for each class.</p></header>
     <form onSubmit={submit} className="space-y-4 rounded-xl border bg-white p-4 shadow-sm sm:p-5"><h2 className="text-lg font-semibold">Add a teaching group</h2><div className="grid gap-3 md:grid-cols-3">
       <label className="text-sm">Group name<input required className="mt-1 w-full rounded border p-2" value={form.name} onChange={(event) => setForm({ ...form, name: event.target.value })} placeholder="Grade 8-9 Kiswahili" /></label>
       <label className="text-sm">Period name<input required className="mt-1 w-full rounded border p-2" value={form.periodName} onChange={(event) => updatePeriod({ periodName: event.target.value })} placeholder="Term 3" /></label>

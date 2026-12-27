@@ -77,7 +77,7 @@ export default function Sponsorship() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-xl font-semibold">Sponsorship</h1>
+      <h1 className="text-xl font-semibold">Sponsors</h1>
 
       {/* FORM */}
       <form onSubmit={handleAdd} className="grid items-end gap-3 sm:flex sm:flex-wrap">

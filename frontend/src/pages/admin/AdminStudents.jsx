@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate, Link } from "react-router-dom";
+import { Link } from "react-router-dom";
 import apiClient from "../../services/apiClient";
-import { formatDate, formatDateTime, fullName } from "../../utils/adminDisplay";
+import { fullName } from "../../utils/adminDisplay";
 import Papa from "papaparse";
 import { ChevronDown } from "lucide-react";
 import StudentSlips from "../../components/StudentSlips";
@@ -25,16 +25,6 @@ export default function AdminStudents() {
   });
 
   const [openClasses, setOpenClasses] = useState({});
-  const [expandedStudentId, setExpandedStudentId] = useState(null);
-
-  const [studentDetails, setStudentDetails] = useState({});
-
-  // ✅ NEW STATE (FIX)
-  const [logInputs, setLogInputs] = useState({});
-  const [healthInputs, setHealthInputs] = useState({});
-
-  const navigate = useNavigate();
-
   useEffect(() => {
     fetchData();
   }, []);
@@ -58,62 +48,6 @@ export default function AdminStudents() {
       setLoading(false);
     }
   }
-
-  // ✅ NEW FUNCTION (FIX)
-  const handleAddLog = async (studentId) => {
-    const note = logInputs[studentId];
-
-    if (!note) {
-      alert("Enter a note");
-      return;
-    }
-
-    try {
-      await apiClient.post(`/students/${studentId}/contact-log`, {
-        message: note,
-      });
-
-      // clear input
-      setLogInputs((prev) => ({
-        ...prev,
-        [studentId]: "",
-      }));
-
-      // refresh details
-      const res = await apiClient.get(`/students/${studentId}/details`);
-
-      setStudentDetails((prev) => ({
-        ...prev,
-        [studentId]: res.data,
-      }));
-    } catch (err) {
-      (void ["Failed to save log",err], console.error("School operation event: AdminStudents.jsx"));
-      alert("Failed to save log");
-    }
-  };
-
-  const handleSaveHealth = async (studentId) => {
-  const healthNotes = healthInputs[studentId];
-
-  try {
-    await apiClient.put(`/students/${studentId}/health`, {
-      healthNotes,
-    });
-
-    // refresh details
-    const res = await apiClient.get(`/students/${studentId}/details`);
-
-    setStudentDetails((prev) => ({
-      ...prev,
-      [studentId]: res.data,
-    }));
-
-    alert("Health notes saved");
-  } catch (err) {
-    (void ["Failed to save health notes",err], console.error("School operation event: AdminStudents.jsx"));
-    alert("Failed to save");
-  }
-};
 
   // ✅ FIXED CSV IMPORT HANDLER
   const handleImportCSV = (e) => {
@@ -187,37 +121,6 @@ export default function AdminStudents() {
   const isOpen = (className) => openClasses[className] ?? Boolean(search.trim());
   const toggleClass = (className) =>
     setOpenClasses((prev) => ({ ...prev, [className]: !isOpen(className) }));
-
-  // ✅ EXPAND + FETCH DETAILS
-  const toggleExpand = async (id) => {
-    if (expandedStudentId === id) {
-      setExpandedStudentId(null);
-      return;
-    }
-
-    setExpandedStudentId(id);
-
-    try {
-      const res = await apiClient.get(`/students/${id}/details`);
-
-      setStudentDetails((prev) => ({
-        ...prev,
-        [id]: res.data,
-      }));
-    } catch (err) {
-      (void ["Failed to load student details",err], console.error("School operation event: AdminStudents.jsx"));
-    }
-  };
-
-  const handleEdit = (student) => {
-    navigate(`/dashboard/admin/students/${student.id}/edit`, {
-      state: {
-        student,
-        parents,
-        classes,
-      },
-    });
-  };
 
   const handleDelete = async (student) => {
     const name = fullName(student);
@@ -366,7 +269,7 @@ export default function AdminStudents() {
                             {/* MAIN ROW */}
                             <tr className="border-t">
                               <td className="stack-title p-3">
-                                {s.firstName} {s.lastName}
+                                <Link to={`/dashboard/admin/students/${s.id}`} className="font-medium text-blue-700 hover:underline">{s.firstName} {s.lastName}</Link>
                               </td>
 
                               <td data-label="Admission no." className="p-3">
@@ -381,34 +284,8 @@ export default function AdminStudents() {
 
                               <td className="stack-actions p-3">
                               <div className="flex flex-wrap gap-2">
-                                <button
-                                  onClick={() => toggleExpand(s.id)}
-                                  className="btn btn-plain"
-                                >
-                                  {expandedStudentId === s.id ? "Hide" : "View"}
-                                </button>
-
-                                <button
-                                  onClick={() => handleEdit(s)}
-                                  className="btn btn-plain"
-                                >
-                                  Edit
-                                </button>
-
-                                <Link
-                                  to={`/dashboard/admin/reports/${s.id}`}
-                                  className="btn btn-plain"
-                                >
-                                  Report
-                                </Link>
-
-                                <Link
-                                  to={`/dashboard/admin/students/${s.id}`}
-                                  className="btn btn-plain"
-                                >
-                                  Profile
-                                </Link>
-
+                                <Link to={`/dashboard/admin/students/${s.id}`} className="btn btn-plain">Open</Link>
+                                <Link to={`/dashboard/admin/reports/${s.id}`} className="btn btn-plain">Report</Link>
                                 <button
                                   onClick={() => handleDelete(s)}
                                   className="btn btn-danger"
@@ -418,128 +295,6 @@ export default function AdminStudents() {
                                 </div>
                               </td>
                             </tr>
-
-                            {/* EXPANDED ROW */}
-                            {expandedStudentId === s.id && (
-                              <tr>
-                                <td colSpan="4">
-                                  <div className="bg-slate-50 p-4">
-
-                                    {/* ATTENDANCE */}
-                                    <div className="mb-3">
-                                      <strong>Attendance</strong>
-                                      <div className="text-sm mt-1">
-                                        Present: {studentDetails[s.id]?.present ?? "--"} |
-                                        Absent: {studentDetails[s.id]?.absent ?? "--"}
-                                      </div>
-                                    </div>
-
-                                    {/* 🔥 CONTACT LOG (FIXED) */}
-                                    <div className="mb-3">
-                                      <strong>Notes about contact with parents</strong>
-
-                                      <div className="mt-1 space-y-1 text-sm text-slate-600">
-                                        {studentDetails[s.id]?.logs?.length
-                                          ? studentDetails[s.id].logs.map((log, i) => (
-                                              <div key={i}>
-                                                • {log.message} —{" "}
-                                                <span className="text-xs text-slate-500">
-                                                  {formatDateTime(log.createdAt)}
-                                                </span>
-                                              </div>
-                                            ))
-                                          : "No notes yet"}
-                                      </div>
-
-                                      {/* ✅ FIXED INPUT */}
-                                      <input
-                                        type="text"
-                                        aria-label="New note about contact with parents"
-                                        placeholder="Write a note"
-                                        value={logInputs[s.id] || ""}
-                                        onChange={(e) =>
-                                          setLogInputs({
-                                            ...logInputs,
-                                            [s.id]: e.target.value,
-                                          })
-                                        }
-                                        className="field mt-2"
-                                      />
-
-                                      {/* ✅ SAVE BUTTON */}
-                                      <button
-                                        onClick={() => handleAddLog(s.id)}
-                                        className="btn btn-main mt-2"
-                                      >
-                                        Save note
-                                      </button>
-                                    </div>
-
-                                    {/* DISCIPLINE HISTORY */}
-                                    <div className="mb-3">
-                                      <strong>Discipline</strong>
-
-                                      <div className="mt-1 space-y-1 text-sm text-slate-600">
-                                        {studentDetails[s.id]?.discipline?.length ? (
-                                          studentDetails[s.id].discipline.map((item, i) => (
-                                            <div
-                                              key={i}
-                                              className="rounded border bg-white p-2"
-                                            >
-                                              <div>
-                                                <strong>{item.type}</strong>
-                                              </div>
-
-                                              <div className="text-xs mt-1">
-                                                {item.notes || "No notes"}
-                                              </div>
-
-                                              <div className="text-xs text-slate-500 mt-1">
-                                                {formatDate(item.date, "")}
-                                                {item.term?.name
-                                                  ? ` • ${item.term.name}`
-                                                  : ""}
-                                              </div>
-                                            </div>
-                                          ))
-                                        ) : (
-                                          "No discipline records"
-                                        )}
-                                      </div>
-                                    </div>
-
-                                    {/* HEALTH */}
-                                    <div>
-                                      <strong>Health notes</strong>
-                                        <textarea
-                                          value={
-                                            healthInputs[s.id] ??
-                                            studentDetails[s.id]?.healthNotes ??
-                                            ""
-                                          }
-                                          onChange={(e) =>
-                                            setHealthInputs({
-                                              ...healthInputs,
-                                              [s.id]: e.target.value,
-                                            })
-                                          }
-                                          aria-label="Health notes"
-                                          placeholder="Allergies, medication and so on"
-                                          className="field mt-2"
-                                        />
-
-                                        <button
-                                          onClick={() => handleSaveHealth(s.id)}
-                                          className="btn btn-main mt-2"
-                                        >
-                                          Save health notes
-                                        </button>
-                                    </div>
-
-                                  </div>
-                                </td>
-                              </tr>
-                            )}
 
                           </React.Fragment>
                         ))}

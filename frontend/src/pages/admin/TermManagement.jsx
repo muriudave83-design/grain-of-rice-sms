@@ -11,13 +11,7 @@ export default function TermManagement() {
     "Term 3",
   ];
 
-  const [form, setForm] = useState({
-    name: "",
-    academicYear: "",
-    startDate: "",
-    endDate: "",
-    classId: "",
-  });
+  const [target, setTarget] = useState("all"); // every class, or the id of one class
 
   const [editingTerm, setEditingTerm] =
     useState(null);
@@ -89,7 +83,7 @@ export default function TermManagement() {
       const token = localStorage.getItem("token");
 
       const validation = await fetch(
-          `${API_URL}/terms/validate?classId=${form.classId}&term=${form.name}`,
+          `${API_URL}/terms/validate?classId=${target}&term=${schoolForm.name}`,
         {
           credentials: "include",
           headers: {
@@ -113,11 +107,8 @@ export default function TermManagement() {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          ...form,
-
-          ...(form.classId && {
-            classId: Number(form.classId),
-          }),
+          ...schoolForm,
+          classId: Number(target),
         }),
       });
 
@@ -132,13 +123,7 @@ export default function TermManagement() {
         return;
       }
 
-      setForm({
-        name: "",
-        academicYear: "",
-        startDate: "",
-        endDate: "",
-        classId: "",
-      });
+      setSchoolForm({ name: "", academicYear: "", startDate: "", endDate: "" });
 
       fetchTerms();
     } catch (err) {
@@ -332,11 +317,19 @@ async function startNewTerm() {
       </p>
 
       <section className="mb-8 rounded border border-blue-200 bg-blue-50 p-4 sm:p-5">
-        <h2 className="text-lg font-semibold">Start a new term for all classes</h2>
+        <h2 className="text-lg font-semibold">Add a term</h2>
         <p className="text-sm text-gray-600 mb-4">
-          This adds the same term to every class. You see the list first. Archived classes, and classes that already have the term, are left out.
+          {target === "all"
+            ? "This adds the same term to every class. You see the list first. Archived classes, and classes that already have the term, are left out."
+            : "This adds the term to the chosen class only. Use it for a new class, or for a class that is missing a term."}
         </p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
+          <label className="field-label">For
+            <select className="field" value={target} onChange={(event) => setTarget(event.target.value)}>
+              <option value="all">All classes</option>
+              {classes.map((cls) => <option key={cls.id} value={cls.id}>{cls.name}</option>)}
+            </select>
+          </label>
           <label className="field-label">Term
             <select
               className="field"
@@ -373,124 +366,13 @@ async function startNewTerm() {
           </label>
         </div>
         <button
-          onClick={previewNewTerm}
+          onClick={target === "all" ? previewNewTerm : createTerm}
           disabled={startBusy}
           className="btn btn-main mt-4"
         >
-          {startBusy ? "Checking..." : "See what will be added"}
+          {startBusy ? "Checking..." : target === "all" ? "See what will be added" : "Add term"}
         </button>
       </section>
-
-      <h2 className="mb-1 text-lg font-semibold">Add a term for one class</h2>
-      <p className="text-sm text-gray-600 mb-4">Use this for a new class, or for a class that is missing a term.</p>
-
-      <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-        <label className="field-label">
-          Term
-        <select
-          className="field"
-          value={form.name}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              name: e.target.value,
-            })
-          }
-        >
-          <option value="">
-            Select term
-          </option>
-
-          {SYSTEM_TERMS.map((term) => (
-            <option
-              key={term}
-              value={term}
-            >
-              {term}
-            </option>
-          ))}
-        </select>
-        </label>
-
-        <label className="field-label">
-          Academic year
-        <input
-          className="field"
-          placeholder="2026"
-          value={form.academicYear}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              academicYear: e.target.value,
-            })
-          }
-        />
-        </label>
-
-        <label className="field-label">
-          Start date
-        <input
-          type="date"
-          className="field"
-          value={form.startDate}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              startDate: e.target.value,
-            })
-          }
-        />
-        </label>
-
-        <label className="field-label">
-          End date
-        <input
-          type="date"
-          className="field"
-          value={form.endDate}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              endDate: e.target.value,
-            })
-          }
-        />
-        </label>
-
-        <label className="field-label">
-          Class
-        <select
-          className="field"
-          value={form.classId}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              classId: e.target.value,
-            })
-          }
-        >
-          <option value="">
-            Select class
-          </option>
-
-          {classes.map((cls) => (
-            <option
-              key={cls.id}
-              value={cls.id}
-            >
-              {cls.name}
-            </option>
-          ))}
-        </select>
-        </label>
-      </div>
-
-      <button
-        onClick={createTerm}
-        className="btn btn-main"
-      >
-        Add term
-      </button>
 
       <div className="mt-8 border rounded bg-white">
         {terms.map((t) => (

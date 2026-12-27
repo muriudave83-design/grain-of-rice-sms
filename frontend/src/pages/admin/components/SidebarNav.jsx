@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { NavLink } from "react-router-dom";
-import { Archive, BookOpen, CalendarCheck, CalendarDays, CalendarSync, ChartColumn, ChevronDown, ClipboardList, FileText, GraduationCap, HeartHandshake, KeyRound, Layers, LayoutDashboard, Megaphone, NotebookPen, Presentation, School, ShieldAlert, Tags, UserCog, Users, UsersRound, Wallet } from "lucide-react";
+import { NavLink, useLocation } from "react-router-dom";
+import { Archive, BookOpen, CalendarCheck, CalendarDays, CalendarSync, ChartColumn, ChevronDown, ClipboardList, KeyRound, LayoutDashboard, School, ShieldAlert, Users, Wallet } from "lucide-react";
+import { inSection } from "../sections";
 
 const BASE_PATH = "/dashboard/admin";
 // Off unless deliberately switched on; the server refuses as well.
@@ -8,48 +9,38 @@ const ROLLOVER_ENABLED = import.meta.env.VITE_ACADEMIC_ROLLOVER_ENABLED === "tru
 
 const TOP = [
   ["", "Dashboard", LayoutDashboard],
+  ["students", "People", Users, "people"],
   ["student-access", "Pupil accounts", KeyRound],
-  ["publish-results", "Publish results", Megaphone],
-  ...(ROLLOVER_ENABLED ? [["academic-rollover", "Academic Year Rollover", CalendarSync]] : []),
+  ["classes", "Classes", School],
+  ["attendance", "Attendance", CalendarCheck, "attendance"],
+  ["discipline", "Discipline", ShieldAlert],
+  ["fees", "Fees", Wallet, "fees"],
 ];
 
-const SECTIONS = [
-  { key: "management", title: "Management", links: [
-    ["users", "Users", UserCog],
-    ["students", "Pupils", GraduationCap],
-    ["parents", "Parents", Users],
-    ["teachers", "Teachers", Presentation],
-    ["classes", "Classes", School],
-    ["attendance", "Attendance", CalendarCheck],
-    ["attendance-reports", "Attendance Reports", FileText],
-    ["archived", "Archived", Archive],
-  ] },
-  { key: "academics", title: "Academics", links: [
-    ["subjects", "Subjects", BookOpen],
-    ["categories", "Categories", Tags],
-    ["teacher-subjects", "Teacher Assignments", ClipboardList],
-    ["class-subjects", "Class Subject Assignment", Layers],
+const GROUPS = [
+  { key: "learning", title: "Learning", links: [
+    ["subjects", "Subjects and teaching", BookOpen, "teaching"],
     ["terms", "Terms", CalendarDays],
-    ["teaching-groups", "Teaching Groups", UsersRound],
-    ["grades", "Grades", NotebookPen],
-    ["reports", "Reports", ChartColumn],
+    ["grades", "Results", ChartColumn, "results"],
   ] },
-  { key: "finance", title: "Finance & Welfare", links: [
-    ["fees", "Fees", Wallet],
-    ["sponsorship", "Sponsorship", HeartHandshake],
-    ["discipline", "Discipline", ShieldAlert],
+  { key: "records", title: "Year and records", links: [
+    ...(ROLLOVER_ENABLED ? [["academic-rollover", "Academic Year Rollover", CalendarSync]] : []),
+    ["archived", "Archived", Archive],
+    ["audit-logs", "Activity record", ClipboardList],
   ] },
 ];
 
-const linkClass = ({ isActive }) =>
+const linkClass = (isActive) =>
   `mb-0.5 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition focus:outline-none focus:ring-2 focus:ring-blue-500 ${
     isActive ? "bg-blue-50 font-semibold text-blue-700" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
   }`;
 
-function NavItem({ page, label, icon, onNavigate }) {
+// A link to a section stays lit on every tab of that section.
+function NavItem({ page, label, icon, section, onNavigate }) {
   const Icon = icon;
+  const { pathname } = useLocation();
   return (
-    <NavLink to={page ? `${BASE_PATH}/${page}` : BASE_PATH} end={!page} className={linkClass} onClick={onNavigate}>
+    <NavLink to={page ? `${BASE_PATH}/${page}` : BASE_PATH} end={!page} className={({ isActive }) => linkClass(section ? inSection(section, pathname) : isActive)} onClick={onNavigate}>
       <Icon size={18} aria-hidden="true" className="shrink-0" />{label}
     </NavLink>
   );
@@ -57,12 +48,12 @@ function NavItem({ page, label, icon, onNavigate }) {
 
 export default function SidebarNav({ onNavigate }) {
   const [closed, setClosed] = useState({});
-  const items = (links) => links.map(([page, label, icon]) => <NavItem key={label} page={page} label={label} icon={icon} onNavigate={onNavigate} />);
+  const items = (links) => links.map(([page, label, icon, section]) => <NavItem key={label} page={page} label={label} icon={icon} section={section} onNavigate={onNavigate} />);
 
   return (
     <nav className="p-3 pb-10" aria-label="Administrator menu">
       {items(TOP)}
-      {SECTIONS.map((section) => (
+      {GROUPS.map((section) => (
         <div key={section.key} className="mt-5">
           <button
             type="button"

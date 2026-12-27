@@ -106,9 +106,9 @@ export default function AdminReportsPage() {
   };
 
   return (
-    <main className="p-6 max-w-5xl mx-auto print-area">
+    <main className="max-w-5xl print-area">
       <header className="mb-6 print-hidden">
-        <h1 className="text-2xl font-bold">Official Report Cards</h1>
+        <h1 className="text-xl font-semibold">Report cards</h1>
         <p className="mt-1 text-gray-600">Choose a class and term, check the reports, then print or save them as PDF.</p>
       </header>
 

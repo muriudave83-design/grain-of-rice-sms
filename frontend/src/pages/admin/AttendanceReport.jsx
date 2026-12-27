@@ -72,7 +72,7 @@ export default function AttendanceReport() {
 
   return (
     <div>
-      <h1 className="mb-4 text-xl font-semibold">Attendance Reports</h1>
+      <h1 className="mb-4 text-xl font-semibold">Attendance reports</h1>
       <div className="mb-5 grid items-end gap-3 sm:grid-cols-2 lg:flex">
         <label className="field-label">Class
         <select

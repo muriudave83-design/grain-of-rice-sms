@@ -100,6 +100,7 @@ export const getParents = async (req: Request, res: Response) => {
 
     const formatted = parents.map((p: any) => ({
       id: p.id,
+      userId: p.userId,
       name: p.name,
       email: p.email,
       phone: p.phone || "",
